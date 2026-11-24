@@ -1,0 +1,34 @@
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+
+# Certificates and keys
+certs/
+*.pem
+*.key
+*.crt
+*.p12
+*.jks
+
+# Runtime data / volumes
+data/
+*/data/
+**/data/
+*.log
+
+# Packet captures: keep curated evidence, ignore the rest
+*.pcap
+*.pcapng
+*.pcap.gz
+!docs/evidence/*.pcapng
+
+# Python / editors / OS noise
+__pycache__/
+*.pyc
+.venv/
+venvs/
+.vscode/
+.idea/
+*.swp
+.DS_Store

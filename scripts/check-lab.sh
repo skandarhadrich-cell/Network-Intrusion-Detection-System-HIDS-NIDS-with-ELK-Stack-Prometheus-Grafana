@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# check-lab.sh — read-only health check for the HIDS/NIDS lab.
+# Never targets the host (.1), the NAT gateway (.2) or the VMware DHCP server (.254).
+set -uo pipefail
+
+LAB_NET="192.168.29.0/24"
+R1="192.168.29.20"
+WIN="192.168.29.21"
+GW="192.168.29.2"
+IFACE="eth0"
+
+ok()   { printf '  \033[32mOK\033[0m   %s\n' "$*"; }
+warn() { printf '  \033[33mWARN\033[0m %s\n' "$*"; }
+bad()  { printf '  \033[31mFAIL\033[0m %s\n' "$*"; }
+
+echo "== Interfaces =="
+ip -br addr show "$IFACE" || bad "$IFACE missing"
+if ip -br addr show "$IFACE" | grep -q "192.168.29.129"; then
+  ok "Kali address 192.168.29.129/24 (expected DHCP lease)"
+else
+  warn "Kali address changed — update docs/ip-plan.md and every hardcoded URL"
+fi
+
+echo "== Default route (must stay on the NAT gateway) =="
+if ip route show default | grep -q "via $GW"; then ok "default via $GW"; else bad "default route not via $GW"; fi
+
+echo "== Route to router interlinks =="
+if ip route get 10.0.12.1 2>/dev/null | grep -q "via $R1"; then
+  ok "10.0.0.0/24 via $R1"
+else
+  warn "no route to 10.0.0.0/24 — run: sudo ip route add 10.0.0.0/24 via $R1 dev $IFACE"
+fi
+
+echo "== Docker =="
+if systemctl is-active --quiet docker; then ok "docker active ($(docker --version 2>/dev/null | cut -d, -f1))"; else bad "docker not running"; fi
+if docker compose version >/dev/null 2>&1; then ok "$(docker compose version)"; else warn "docker compose not usable in this shell (group not refreshed?)"; fi
+
+echo "== Lab reachability (lab IPs only) =="
+for target in "$R1" "$WIN"; do
+  if ping -c1 -W1 "$target" >/dev/null 2>&1; then ok "$target reachable"; else warn "$target unreachable (topology up? VM powered on?)"; fi
+done
+
+echo "== Promiscuous capability =="
+if command -v tshark >/dev/null; then
+  ok "tshark $(tshark --version 2>/dev/null | head -1 | awk '{print $3}')"
+else
+  warn "tshark missing"
+fi
+
+echo "== Disk / RAM =="
+df -h / | awk 'NR==2{printf "  disk: %s used of %s (%s)\n",$3,$2,$5}'
+free -h | awk '/^Mem:/{printf "  ram : %s used of %s, %s available\n",$3,$2,$7}'
+
+echo "== Evidence =="
+ls -1 "$(dirname "$0")/../docs/evidence" 2>/dev/null | sed 's/^/  /' || warn "docs/evidence missing"
