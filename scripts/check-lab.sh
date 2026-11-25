@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
 # check-lab.sh — read-only health check for the HIDS/NIDS lab.
-# Never targets the host (.1), the NAT gateway (.2) or the VMware DHCP server (.254).
+# Never targets the Windows host (.56.1), the NAT gateway (.29.2),
+# the VBox DHCP server (.56.100) or the VMware DHCP server (.29.254).
 set -uo pipefail
 
 LAB_NET="192.168.29.0/24"
+HOSTONLY_NET="192.168.56.0/24"
 R1="192.168.29.20"
-WIN="192.168.29.21"
+R1_HOSTONLY="192.168.56.2"
+WIN="192.168.56.21"
 GW="192.168.29.2"
 IFACE="eth0"
+DISPATCHER="/etc/NetworkManager/dispatcher.d/90-lab-routes"
 
 ok()   { printf '  \033[32mOK\033[0m   %s\n' "$*"; }
 warn() { printf '  \033[33mWARN\033[0m %s\n' "$*"; }
@@ -24,11 +28,18 @@ fi
 echo "== Default route (must stay on the NAT gateway) =="
 if ip route show default | grep -q "via $GW"; then ok "default via $GW"; else bad "default route not via $GW"; fi
 
-echo "== Route to router interlinks =="
-if ip route get 10.0.12.1 2>/dev/null | grep -q "via $R1"; then
-  ok "10.0.0.0/24 via $R1"
+echo "== Lab routes (reinstalled by NetworkManager dispatcher) =="
+for net in "10.0.0.0/24" "$HOSTONLY_NET" "2.2.2.2/32" "3.3.3.3/32"; do
+  if ip route show "$net" | grep -q "via $R1"; then
+    ok "$net via $R1"
+  else
+    warn "$net missing — run: sudo $DISPATCHER $IFACE up"
+  fi
+done
+if [ -x "$DISPATCHER" ]; then
+  ok "dispatcher installed (routes survive reboot / NM reload)"
 else
-  warn "no route to 10.0.0.0/24 — run: sudo ip route add 10.0.0.0/24 via $R1 dev $IFACE"
+  warn "dispatcher missing — install scripts/networkmanager/90-lab-routes into /etc/NetworkManager/dispatcher.d/"
 fi
 
 echo "== Docker =="
@@ -36,7 +47,7 @@ if systemctl is-active --quiet docker; then ok "docker active ($(docker --versio
 if docker compose version >/dev/null 2>&1; then ok "$(docker compose version)"; else warn "docker compose not usable in this shell (group not refreshed?)"; fi
 
 echo "== Lab reachability (lab IPs only) =="
-for target in "$R1" "$WIN"; do
+for target in "$R1" "$R1_HOSTONLY" "$WIN"; do
   if ping -c1 -W1 "$target" >/dev/null 2>&1; then ok "$target reachable"; else warn "$target unreachable (topology up? VM powered on?)"; fi
 done
 

@@ -13,6 +13,22 @@
 >   masquerade rules are created for lab traffic; nothing is bridged to the
 >   physical LAN."*
 
+> **Corrections applied 2026-11-25 (agreed with the project owner):**
+> - The victim moved off VMnet8 onto a dedicated segment: **VirtualBox Host-Only
+>   `192.168.56.0/24`**, reached through R1 `Fa2/0` (`192.168.56.2`) and a GNS3
+>   Cloud node bound to the host's "Ethernet 2" adapter. The victim address is
+>   now **`192.168.56.21`**; the old `192.168.29.21` no longer exists.
+> - The existing FLARE-VM is reused **as-is**: Adapter 1 keeps VirtualBox NAT
+>   (`10.0.2.15`), Adapter 2 keeps `192.168.56.21/24` with no gateway and no DNS.
+>   Its disk is never modified or migrated.
+> - **Containment deviation that must appear in the report:** because Adapter 1
+>   keeps NAT, the victim itself is **not** internet-contained. The
+>   policy-contained segment covers VMnet8 and `192.168.56.0/24`; Adapter 1 is
+>   never a target.
+> - Everything else above still applies: VMnet8 unchanged, no VMware Virtual
+>   Network Editor change, Kali `eth0` untouched, routers without a default
+>   route, no NAT/masquerade for lab traffic.
+
 You are my hands-on engineering assistant inside a Kali Linux VM. Help me build, test, and document the project below. Work step by step, verify each step, and keep everything reproducible and report-ready.
 
 ## 1. Context

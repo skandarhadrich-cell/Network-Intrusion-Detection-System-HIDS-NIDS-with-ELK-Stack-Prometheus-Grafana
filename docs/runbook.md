@@ -149,15 +149,19 @@ Port map locked for later phases (avoids Wazuh ↔ ELK collisions):
 
 ## 5. Phase 1 — connectivity (Step 5)
 
-```bash
-# transient route to the router interlinks (does NOT edit the NM profile)
-sudo ip route add 10.0.0.0/24 via 192.168.29.20 dev eth0
+Superseded by §7: Kali's lab routes are now installed by the NetworkManager
+dispatcher, not by hand.
 
-# lab-only reachability — never .1, .2 or .254
+```bash
+# one-time install of the persistent route helper (details in §7)
+sudo install -o root -g root -m 0755 \
+  scripts/networkmanager/90-lab-routes /etc/NetworkManager/dispatcher.d/90-lab-routes
+
+# lab-only reachability — never .1, .2, .254, .56.1 or .56.100
 ping -c3 192.168.29.20
-ping -c3 192.168.29.21
-ping -c3 1.1.1.1          # R1 loopback, once OSPF/static is up
-traceroute -n 192.168.29.21
+ping -c3 192.168.56.21      # victim, via R1 Fa2/0
+ping -c3 1.1.1.1            # R1 loopback, once OSPF/static is up
+traceroute -n 192.168.56.21
 tshark -i eth0 -f "host 192.168.29.20" -c 6
 ```
 
@@ -274,3 +278,108 @@ sudo systemctl enable --now rsyslog
 R2/R3 source NTP packets from `10.0.0.x`, so `allow 10.0.0.0/24` is required —
 without it `chronyc` rejects them and the routers stay at stratum 16.
 
+
+---
+
+## 7. Phase 1b — victim segment `192.168.56.0/24` (2026-11-25, verified)
+
+The victim is the existing FLARE-VM in VirtualBox, unchanged on disk. It keeps
+two adapters: Adapter 1 NAT (`10.0.2.15`, gateway `10.0.2.2`, untouched) and
+Adapter 2 Host-Only (`192.168.56.21/24`, no gateway, no DNS).
+
+### 7.1 GNS3 side
+
+R1 (c7200) gained a second `NM-1FE-TX` in slot 2 → `Fa2/0`:
+
+```
+interface FastEthernet2/0
+ ip address 192.168.56.2 255.255.255.0
+ duplex full
+ ip ospf 1 area 0
+```
+
+`Fa2/0` stays **passive** in OSPF (`passive-interface default`, with
+`no passive-interface` only on `Fa0/0`/`Fa0/1`), so the victim subnet is
+advertised without forming adjacencies.
+
+### 7.2 The Cloud2 trap (P10)
+
+Cloud2's port list had `Ethernet` (disconnected Realtek) at index 0 and
+`Ethernet 2` (VirtualBox Host-Only) at index 1; the `Fa2/0` link sat on port 0.
+Result: link up/up, `0 packets input`, output climbing, nothing on the wire.
+
+Read the mapping straight out of the project file:
+
+```powershell
+$p = "$env:USERPROFILE\GNS3\projects\<project>\<project>.gns3"
+$j = Get-Content $p -Raw | ConvertFrom-Json
+$j.topology.nodes | Where-Object { $_.node_type -eq 'cloud' } |
+  ForEach-Object { $_.name; $_.properties.ports_mapping | Format-Table }
+```
+
+Fix: remove `Ethernet` from Cloud2 (or move the link to port 1), then restart
+the cloud node so uBridge reopens the device.
+
+### 7.3 Windows host checks
+
+```powershell
+& "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe" list hostonlyifs
+& "C:\Program Files\Oracle\VirtualBox\VBoxManage.exe" showvminfo "Flare VM" |
+  Select-String "NIC 1|NIC 2"
+& "C:\Program Files\Wireshark\dumpcap.exe" -D
+Get-NetAdapter -Name "Ethernet 2" | Format-List Name,InterfaceGuid,MacAddress,Status
+```
+
+Recorded: host-only adapter `192.168.56.1/24`, MAC `0a:00:27:00:00:0e`, GUID
+`{8A249275-6E2D-49A9-8D79-EEF127A04312}`, DHCP `.100`, pool `.101–.254`; VM NIC 2
+MAC `080027173DD9`. Only **one** host-only adapter exists.
+
+### 7.4 Victim route (persistent, NAT default untouched)
+
+```cmd
+route add 192.168.29.0 mask 255.255.255.0 192.168.56.2 -p
+route add 10.0.0.0    mask 255.255.255.0 192.168.56.2 -p
+route print -4
+```
+
+Needs an **elevated** prompt (`The requested operation requires elevation`
+otherwise). A `/24` beats `/0`, so `0.0.0.0/0 → 10.0.2.2` stays in effect.
+
+### 7.5 Kali routes — persistent
+
+`scripts/networkmanager/90-lab-routes` is installed to
+`/etc/NetworkManager/dispatcher.d/`. It runs on `eth0` `up` / `dhcp4-change`
+and installs:
+
+```
+10.0.0.0/24     via 192.168.29.20
+192.168.56.0/24 via 192.168.29.20
+2.2.2.2/32      via 192.168.29.20
+3.3.3.3/32      via 192.168.29.20
+```
+
+Proved by deleting a route and re-running the script:
+
+```bash
+sudo ip route del 192.168.56.0/24 via 192.168.29.20
+sudo /etc/NetworkManager/dispatcher.d/90-lab-routes eth0 up
+ip route show | grep 192.168.56
+journalctl -t lab-routes --no-pager | tail -1
+# → installed lab routes via 192.168.29.20 on eth0
+```
+
+### 7.6 Verified results
+
+```
+Kali → 192.168.56.21    4/4, 0 % loss, 13–20 ms
+traceroute              1 192.168.29.20   2 192.168.56.21
+R1   → 192.168.56.21    4/5 (first packet = ARP)
+R1   → 192.168.56.1     0/5 (Windows firewall, by design)
+host → 192.168.56.21    4/4
+R1 Fa2/0 counters       input 7→13, output 342→347 during the tests
+R1 OSPF                 2/2 neighbours FULL/DR (R2 Fa0/0, R3 Fa0/1)
+```
+
+`.1` (Windows host) and `.100` (VBox DHCP) are never targets. `check-lab.sh`
+verifies the four routes, the dispatcher, and reachability of `.20`, `.56.2`
+and `.56.21`.

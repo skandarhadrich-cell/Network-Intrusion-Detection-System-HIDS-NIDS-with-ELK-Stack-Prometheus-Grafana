@@ -20,18 +20,23 @@ built as a university project (ENIT, 3rd year Telecommunications).
 |---|---|
 | VMware host adapter | `192.168.29.1` |
 | NAT gateway + DNS | `192.168.29.2` |
-| R1 `f0/0` | `192.168.29.20` |
-| Windows victim | `192.168.29.21` (static, no gateway, no DNS) |
+| R1 `Fa1/0` | `192.168.29.20` |
 | Kali `eth0` | `192.168.29.129` (DHCP) |
 | VMware DHCP | server `.254`, pool `.128–.253` |
 
-Router interlinks: `10.0.12.0/30` (R1–R2), `10.0.23.0/30` (R2–R3),
-`10.0.13.0/30` (R1–R3). Loopbacks `1.1.1.1`, `2.2.2.2`, `3.3.3.3`.
+Victim segment (VirtualBox Host-Only, `192.168.56.0/24`): R1 `Fa2/0` `.2`,
+FLARE-VM Adapter 2 `.21` (static, no gateway, no DNS). Host `.1` and VBox DHCP
+`.100` are never targets.
+
+Router interlinks: `10.0.0.0/30` (R1–R2), `10.0.0.4/30` (R2–R3),
+`10.0.0.8/30` (R1–R3). Loopbacks `1.1.1.1`, `2.2.2.2`, `3.3.3.3`.
 
 > Containment is **policy-based, not topological**: attacks target only `.20` and
-> `.21`; routers carry no default route; the victim has no gateway; no NAT or
-> masquerade rules exist for lab traffic; nothing is bridged to the physical LAN.
-> See `docs/brief.md` §2/§4 and `docs/ip-plan.md`.
+> `.21`; routers carry no default route; the victim's lab adapter has no gateway;
+> no NAT or masquerade rules exist for lab traffic; nothing is bridged to the
+> physical LAN. **Deviation:** the FLARE-VM keeps its VirtualBox NAT adapter, so
+> the victim itself is *not* internet-contained. See `docs/brief.md` §2/§4 and
+> `docs/ip-plan.md`.
 
 ## Repository layout
 

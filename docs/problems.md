@@ -150,3 +150,94 @@ is processed. There is no non-interactive "exec channel" like a Linux shell.
 **Fix** — use the pexpect driver (`scripts/ios_cli.py --ssh`), which keeps the
 pty open and waits for each prompt. `ssh … "single command"` is fine for
 read-only checks.
+
+---
+
+## P10 — Cloud2 link shows up/up but no frame ever crosses it
+
+**Symptom**
+
+```
+R1#show interfaces FastEthernet2/0 | include packets
+     0 packets input, 0 bytes
+    90 packets output, 9900 bytes, 0 underruns
+R1#ping 192.168.56.1 repeat 5
+Success rate is 0 percent (0/5)
+```
+
+On the Windows host, `arp -a` shows `192.168.56.2  Unreachable`. A `tshark`
+capture on the correct adapter (`Ethernet 2`, the VirtualBox Host-Only NIC)
+shows host↔FLARE-VM ICMP and ARP, but never a frame from R1's MAC
+(`ca:01:2a:94:00:1c`).
+
+**Cause** — GNS3 cloud port order. `Cloud2` had two ports:
+
+| port | interface |
+|---|---|
+| 0 | `Ethernet` — the **disconnected** Realtek PCIe NIC |
+| 1 | `Ethernet 2` — VirtualBox Host-Only (`192.168.56.1`) |
+
+The `Fa2/0` link was attached to **port 0**, so uBridge/Npcap injected every
+frame into an adapter with no cable. Dynamips still reports the NIO as up, which
+is why the interface reads `up/up` with output climbing and zero input.
+
+Cloud1 only worked by luck: its link uses port 2 = `VMware Network Adapter
+VMnet8`.
+
+**Diagnosis** — read the project file instead of guessing:
+
+```powershell
+$p = "$env:USERPROFILE\GNS3\projects\<project>\<project>.gns3"
+$j = Get-Content $p -Raw | ConvertFrom-Json
+$j.topology.nodes | Where-Object { $_.node_type -eq 'cloud' } |
+  ForEach-Object { $_.name; $_.properties.ports_mapping | Format-Table }
+$j.topology.links | ForEach-Object {
+  $_.link_id + " => " + (($_.nodes | ForEach-Object { "$($_.node_id) port=$($_.port_number)" }) -join " <-> ")
+}
+```
+
+Cross-check with the per-cloud logs, which name the adapter uBridge actually
+opened:
+
+```
+...\project-files\builtin\<cloud-node-id>\ubridge.log
+```
+
+**Fix** — make the link land on the Host-Only adapter: either remove `Ethernet`
+from Cloud2's interface list so `Ethernet 2` becomes port 0, or move the link to
+port 1. Restart the cloud node so uBridge reopens the device.
+
+**Verified after fix** — R1 → `.21` 4/5, Kali → `.21` 4/4, `Fa2/0` input
+7 → 13 packets.
+
+---
+
+## P11 — Kali's lab routes disappear after reboot or NetworkManager reload
+
+**Symptom** — `ping 10.0.0.2` / `2.2.2.2` / `3.3.3.3` / `192.168.56.21` fail
+with "no route to host"; R2 and R3 look dead even though OSPF is `FULL`. The
+`10.0.0.0/24` route vanished once mid-session and caused a false "routers down"
+conclusion.
+
+**Cause** — the routes were added by hand with `sudo ip route add …`. They live
+only in the kernel table; any `nmcli` reactivation or reboot clears them.
+
+**Fix** — NetworkManager dispatcher, versioned at
+`scripts/networkmanager/90-lab-routes`:
+
+```bash
+sudo install -o root -g root -m 0755 \
+  scripts/networkmanager/90-lab-routes /etc/NetworkManager/dispatcher.d/90-lab-routes
+```
+
+It runs on `eth0` `up` / `dhcp4-change`, checks that a `192.168.29.x` address is
+present, then `ip route replace`s all four lab prefixes. The default route is
+never touched. Verify with:
+
+```bash
+ip route show | grep -E '10\.0\.0\.0/24|192\.168\.56\.0/24|2\.2\.2\.2|3\.3\.3\.3'
+journalctl -t lab-routes --no-pager | tail -3
+```
+
+`scripts/check-lab.sh` now warns if any route or the dispatcher itself is
+missing.

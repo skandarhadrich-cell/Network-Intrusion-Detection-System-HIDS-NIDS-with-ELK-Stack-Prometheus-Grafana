@@ -1,0 +1,40 @@
+#!/bin/sh
+# 90-lab-routes — reinstall the lab's static routes when eth0 comes up or renews.
+#
+# NetworkManager calls dispatcher scripts as: $1 = interface, $2 = action.
+# Only the four lab prefixes are touched. The default route (VMnet8 NAT) is
+# never modified, so Kali keeps its normal internet path.
+#
+# Install:
+#   sudo install -o root -g root -m 0755 \
+#     scripts/networkmanager/90-lab-routes /etc/NetworkManager/dispatcher.d/90-lab-routes
+#
+# Verify:
+#   ip route show | grep -E '10\.0\.0\.0/24|192\.168\.56\.0/24|2\.2\.2\.2|3\.3\.3\.3'
+#   journalctl -t lab-routes --no-pager | tail
+
+set -eu
+
+IP=/usr/sbin/ip
+LOGGER=/usr/bin/logger
+IFACE="eth0"
+R1="192.168.29.20"
+LAB_PREFIX="192.168.29."
+
+# Ignore every other interface and every action except link-up / lease change.
+[ "${1:-}" = "$IFACE" ] || exit 0
+case "${2:-}" in
+	up|dhcp4-change) ;;
+	*) exit 0 ;;
+esac
+
+# Do nothing until we actually hold an address on the lab subnet.
+"$IP" -4 addr show dev "$IFACE" | /usr/bin/grep -q "inet $LAB_PREFIX" || exit 0
+
+# `replace` makes this idempotent: safe to run on every event.
+"$IP" route replace 10.0.0.0/24     via "$R1" dev "$IFACE"
+"$IP" route replace 192.168.56.0/24 via "$R1" dev "$IFACE"
+"$IP" route replace 2.2.2.2/32      via "$R1" dev "$IFACE"
+"$IP" route replace 3.3.3.3/32      via "$R1" dev "$IFACE"
+
+"$LOGGER" -t lab-routes "installed lab routes via $R1 on $IFACE"
