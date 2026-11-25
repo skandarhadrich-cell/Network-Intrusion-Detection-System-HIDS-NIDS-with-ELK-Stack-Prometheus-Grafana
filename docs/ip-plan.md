@@ -19,14 +19,44 @@ Network Editor was modified.
 Static range for lab devices: **`.3 – .127`**. Verified: `.20` and `.21` are
 outside the VMware DHCP pool.
 
-## Router interlinks — `10.0.0.0/24`
+## Router interlinks — three point-to-point `/30`s
+
+Verified from the running configs on 2026-11-25. Each cable has its own subnet,
+so there is exactly one route to each neighbour (no proxy-ARP ambiguity).
 
 | Link | Subnet | R1 side | peer side |
 |---|---|---|---|
-| R1 ↔ R2 | `10.0.12.0/30` | `.1` | R2 `.2` |
-| R2 ↔ R3 | `10.0.23.0/30` | R2 `.1` | R3 `.2` |
-| R1 ↔ R3 | `10.0.13.0/30` | `.1` | R3 `.2` |
-| Loopbacks | `/32` | R1 `1.1.1.1`, R2 `2.2.2.2`, R3 `3.3.3.3` | OSPF id, SNMP/syslog source |
+| R1 `Fa0/0` ↔ R2 `Fa0/0` | `10.0.0.0/30` | `10.0.0.1` | R2 `10.0.0.2` |
+| R2 `Fa0/1` ↔ R3 `Fa0/0` | `10.0.0.4/30` | R2 `10.0.0.5` | R3 `10.0.0.6` |
+| R3 `Fa0/1` ↔ R1 `Fa0/1` | `10.0.0.8/30` | `10.0.0.10` | R3 `10.0.0.9` |
+| Loopbacks | `/32` | R1 `1.1.1.1`, R2 `2.2.2.2`, R3 `3.3.3.3` | OSPF router-id, SNMP/syslog source |
+
+OSPF area 0, `passive-interface default` + `no passive-interface` on the two
+transit ports of each router, `passive-interface FastEthernet1/0` on R1.
+All six adjacencies reached `FULL` after Phase 2.
+
+Measured from Kali (3 pings, `-i 0.3`):
+
+| Target | Path | min / avg / max (mdev) |
+|---|---|---|
+| `192.168.29.20` | R1 `Fa1/0` | 4.2 / 10.6 / 18.1 ms (4.0) |
+| `10.0.0.1` | R1 `Fa0/0` | 2.4 / 9.8 / 16.7 ms (3.9) |
+| `10.0.0.10` | R1 `Fa0/1` | 9.4 / 11.0 / 12.6 ms (1.6) |
+| `10.0.0.2` | R2 `Fa0/0`, one hop | 32.3 / 41.4 / 44.6 ms |
+| `10.0.0.6` | R3 `Fa0/0`, two hops | 32.2 / 41.6 / 46.6 ms |
+| `1.1.1.1` / `2.2.2.2` / `3.3.3.3` | loopbacks | 0 % loss, ~10 / ~41 / ~41 ms |
+
+**Emulation floor:** each Dynamips hop costs ~10 ms with 4–5 ms jitter. Phase 8
+`tc netem` impairments must be reported *relative to this baseline* (e.g. "netem
+adds 50 ms ±2 ms on top of a 41 ms emulated RTT"), otherwise the numbers look
+broken.
+
+**Why one-hop targets vary:** `show ip cef 10.0.0.6` on R1 lists **two**
+equal-cost nexthops — `10.0.0.2` via `Fa0/0` and `10.0.0.9` via `Fa0/1`. The
+triangle has two equal-cost OSPF paths to the R2–R3 `/30`, so CEF hashes each
+flow over either path. That is correct ECMP behaviour, not a routing defect, and
+it explains the spread (direct ≈10 ms, via R2 ≈41 ms). Report latency as a
+range, not a single value.
 
 ## Routing rules that keep the lab contained
 
@@ -73,12 +103,12 @@ route add 10.0.0.0 mask 255.255.255.0 192.168.29.20 -p
                                                  ┌────┴────┐
                                                  │   R1    │ lo 1.1.1.1
                                                  └──┬───┬──┘
-                                   10.0.12.0/30 .1 │   │ .1 10.0.13.0/30
+                                   10.0.0.0/30 .1 │   │ .10 10.0.0.8/30
                                         ┌───────────┘   └──────────┐
                                    ┌────┴────┐                ┌────┴────┐
-                                   │   R2    │ .1 10.0.23.0/30│   R3    │
+                                   │   R2    │ .5 10.0.0.4/30 │   R3    │
                                    │ lo 2.2.2.2│──────────────│ lo 3.3.3.3│
-                                   └─────────┘        .2      └─────────┘
+                                   └─────────┘        .6      └─────────┘
 ```
 
 GNS3 notes: prefer **c3725** (RAM). R1 needs 4 ports → add `NM-1FE-TX` in slot 1

@@ -1,0 +1,12 @@
+Trying 192.168.29.20...
+Connected to 192.168.29.20.
+Escape character is '^]'.
+
+
+User Access Verification
+
+Password: 
+R1>enable
+% No password set
+R1>terminal length 0
+R1>

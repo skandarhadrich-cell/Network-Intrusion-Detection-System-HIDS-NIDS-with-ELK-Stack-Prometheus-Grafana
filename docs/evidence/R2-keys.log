@@ -1,0 +1,20 @@
+Trying 10.0.0.2...
+Connected to 10.0.0.2.
+Escape character is '^]'.
+ENIT HIDS/NIDS lab - authorized access only
+
+User Access Verification
+
+Password: 
+R2#terminal length 0
+R2#conf t
+Enter configuration commands, one per line.  End with CNTL/Z.
+R2(config)#crypto key generate rsa modulus 2048
+The name for the keys will be: R2.lab.local
+
+% The key modulus size is 2048 bits
+% Generating 2048 bit RSA keys, keys will be non-exportable...
+[OK] (elapsed time was 10 seconds)
+
+R2(config)#exit
+R2#

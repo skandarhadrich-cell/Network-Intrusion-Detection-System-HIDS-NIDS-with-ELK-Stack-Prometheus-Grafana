@@ -147,7 +147,7 @@ Port map locked for later phases (avoids Wazuh ↔ ELK collisions):
 
 ---
 
-## 5. Phase 1 — connectivity (Step 5, pending GNS3)
+## 5. Phase 1 — connectivity (Step 5)
 
 ```bash
 # transient route to the router interlinks (does NOT edit the NM profile)
@@ -160,3 +160,117 @@ ping -c3 1.1.1.1          # R1 loopback, once OSPF/static is up
 traceroute -n 192.168.29.21
 tshark -i eth0 -f "host 192.168.29.20" -c 6
 ```
+
+---
+
+## 6. Phase 2 — router services (2026-11-25, verified)
+
+### 6.1 Bootstrap access
+
+GNS3 routers had no enable secret and vty landed in user exec. One console
+block per router, typed once:
+
+```
+conf t
+line vty 0 4
+ privilege level 15
+end
+write
+```
+
+From then on everything is automated. Telnet (port 23) is **disabled** at the
+end of this phase; only SSH remains.
+
+### 6.2 TFTP server on Kali (config push + backups)
+
+```bash
+sudo apt-get install -y tftpd-hpa
+sudo mkdir -p /etc/systemd/system/tftpd-hpa.service.d
+printf '[Service]\nEnvironment=TFTPD_OPTS=--create\n' \
+  | sudo tee /etc/systemd/system/tftpd-hpa.service.d/override.conf
+sudo systemctl daemon-reload && sudo systemctl restart tftpd-hpa
+# root: /var/lib/tftpboot ; --create allows router uploads
+```
+
+### 6.3 Driver used
+
+`scripts/ios_cli.py` — pexpect driver, reads one command per line, answers
+`[confirm]` / `Destination filename` / `Address or name of remote host`.
+
+```bash
+set -a; . ./.env; set +a          # exports SSH_PASS, VTY_PASS, SNMP_COMMUNITY
+python3 scripts/ios_cli.py 192.168.29.20 /tmp/cmds.txt --name R1 --ssh --log out.log
+```
+
+`--ssh` uses `sshpass` + `$SSH_USER`; without it the driver uses telnet and
+`$VTY_PASS`. Both variables have **no defaults** — the driver refuses to run if
+the relevant one is unset, so no credential is ever hard-coded. Note:
+`ssh … < cmds` does **not** work — IOS closes the vty at stdin EOF before
+running the buffer. Use the pexpect driver.
+
+### 6.4 Applied configuration
+
+| File | Applies to |
+|---|---|
+| `scripts/ios/R1.cfg` / `R2.cfg` / `R3.cfg` | sanitised full running-config (secrets replaced) |
+| `scripts/ios/r1-services.cmd` | SNMP, NTP, syslog, ACL 20/30/120, DHCP, banner, timestamps |
+| `scripts/ios/r2-services.cmd`, `r3-services.cmd` | same minus LAN/DHCP |
+| `scripts/ios/loopback-R*.cmd` | `Loopback0` `/32` + `ip ospf 1 area 0` |
+| `scripts/ios/vty-lockdown.cmd` | `login local`, `access-class 20 in`, `transport input ssh` |
+
+Real secrets live only in `~/lab-backups/R*-final.cfg` (mode 600) and in the
+git-ignored `.env`. Raw TFTP backups: `docs/evidence/before/`.
+
+### 6.5 RSA keys — the command is in **config** mode
+
+`crypto key generate rsa` is a global-configuration command. At exec (`R1#`)
+IOS only offers `crypto key lock|unlock`, which reads as "command missing".
+Also requires a domain name first:
+
+```
+conf t
+ip domain name lab.local
+crypto key generate rsa modulus 2048
+end
+```
+
+### 6.6 Verified results
+
+```
+R1# show ip ospf neighbor
+3.3.3.3  1  FULL/DR   10.0.0.9   FastEthernet0/1
+2.2.2.2  1  FULL/DR   10.0.0.2   FastEthernet0/0
+# R2 and R3 likewise: 6 adjacencies total, all FULL
+
+ping 1.1.1.1 / 2.2.2.2 / 3.3.3.3   → 3/3, 0 % loss each
+```
+
+| Check | Command | Result |
+|---|---|---|
+| SSH up, telnet down | `nc -z host 22` / `23` | 22 open, 23 closed on all three |
+| SSH login | `ssh admin@… "show ip ssh"` | `SSH Enabled - version 2.0` |
+| SNMPv2c | `snmpget -v2c -c $SNMP_COMMUNITY -On host 1.3.6.1.2.1.1.1.0` | IOS 15.3(3)XB12 string returned |
+| NTP | `show ntp status` | R1/R2/R3 `synchronized, reference is 192.168.29.129` |
+| Syslog | config change on R1 | `%SYS-5-CONFIG_I` in `/var/log/lab/routers.log` |
+| DHCP | `nmap --script broadcast-dhcp-discover -e eth0` | R1 offers `.60`, router `.20`, DNS `.2` |
+
+SNMP is ACL-restricted to `192.168.29.129` (ACL 30). VTY is ACL 20 (same host),
+`login local`, SSH-only. LAN ingress ACL 120 drops traffic to `.1`, `.2`, `.254`.
+
+### 6.7 Kali-side services added
+
+```bash
+sudo apt-get install -y chrony rsyslog sshpass
+# chrony: serve the lab
+printf 'allow 192.168.29.0/24\nallow 10.0.0.0/24\nlocal stratum 10\n' \
+  | sudo tee -a /etc/chrony/chrony.conf
+sudo systemctl enable --now chrony
+
+# rsyslog: receive router logs
+# /etc/rsyslog.d/10-lab.conf  → imudp 514 → /var/log/lab/routers.log
+sudo systemctl enable --now rsyslog
+```
+
+R2/R3 source NTP packets from `10.0.0.x`, so `allow 10.0.0.0/24` is required —
+without it `chronyc` rejects them and the routers stay at stratum 16.
+

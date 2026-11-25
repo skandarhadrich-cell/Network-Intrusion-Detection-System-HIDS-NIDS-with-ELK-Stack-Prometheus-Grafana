@@ -1,0 +1,42 @@
+Trying 10.0.0.2...
+Connected to 10.0.0.2.
+Escape character is '^]'.
+
+
+User Access Verification
+
+Password: 
+R2#terminal length 0
+R2#conf t
+Enter configuration commands, one per line.  End with CNTL/Z.
+R2(config)#ip domain name lab.local
+R2(config)#service timestamps debug datetime msec localtime show-timezone
+R2(config)#service timestamps log datetime msec localtime show-timezone
+R2(config)#service password-encryption
+R2(config)#no ip source-route
+R2(config)#clock timezone CET 1
+R2(config)#banner motd #ENIT HIDS/NIDS lab - authorized access only#
+R2(config)#access-list 30 permit 192.168.29.129
+R2(config)#access-list 30 deny any log
+R2(config)#snmp-server community SNMP_COMMUNITY RO 30
+R2(config)#snmp-server location ENIT-lab-GNS3
+R2(config)#snmp-server contact admin@lab.local
+R2(config)#snmp-server host 192.168.29.129 version 2c SNMP_COMMUNITY
+R2(config)#snmp-server enable traps snmp linkdown linkup coldstart warmstart
+R2(config)#snmp-server enable traps config
+R2(config)#snmp-server ifindex persist
+R2(config)#ntp server 192.168.29.129
+R2(config)#logging buffered 16384
+R2(config)#logging trap informational
+R2(config)#logging host 192.168.29.129
+R2(config)#access-list 20 permit 192.168.29.129
+R2(config)#access-list 20 deny any log
+R2(config)#enable secret CHANGE_ME_ENABLE
+R2(config)#username admin privilege 15 secret CHANGE_ME_ADMIN
+R2(config)#ip ssh version 2
+Please create RSA keys to enable SSH (and of atleast 768 bits for SSH v2).
+R2(config)#end
+R2#write
+Building configuration...
+[OK]
+R2#

@@ -1,0 +1,57 @@
+Trying 192.168.29.20...
+Connected to 192.168.29.20.
+Escape character is '^]'.
+
+
+User Access Verification
+
+Password: 
+R1#terminal length 0
+R1#conf t
+Enter configuration commands, one per line.  End with CNTL/Z.
+R1(config)#service timestamps debug datetime msec localtime show-timezone
+R1(config)#service timestamps log datetime msec localtime show-timezone
+R1(config)#service password-encryption
+R1(config)#no ip source-route
+R1(config)#clock timezone CET 1
+R1(config)#banner motd #ENIT HIDS/NIDS lab - authorized access only#
+R1(config)#access-list 30 permit 192.168.29.129
+R1(config)#access-list 30 deny any log
+R1(config)#snmp-server community SNMP_COMMUNITY RO 30
+R1(config)#snmp-server location ENIT-lab-GNS3
+R1(config)#snmp-server contact admin@lab.local
+R1(config)#snmp-server host 192.168.29.129 version 2c SNMP_COMMUNITY
+R1(config)#snmp-server enable traps snmp linkdown linkup coldstart warmstart
+R1(config)#snmp-server enable traps config
+R1(config)#snmp-server ifindex persist
+R1(config)#ntp server 192.168.29.129
+R1(config)#logging buffered 16384
+R1(config)#logging trap informational
+R1(config)#logging host 192.168.29.129
+R1(config)#logging source-interface FastEthernet1/0
+R1(config)#access-list 20 permit 192.168.29.129
+R1(config)#access-list 20 deny any log
+R1(config)#access-list 120 deny ip any host 192.168.29.1
+R1(config)#access-list 120 deny ip any host 192.168.29.2
+R1(config)#access-list 120 deny ip any host 192.168.29.254
+R1(config)#access-list 120 permit ip any any
+R1(config)#interface FastEthernet1/0
+R1(config-if)# ip access-group 120 in
+R1(config-if)#service dhcp
+R1(config)#ip dhcp excluded-address 192.168.29.1 192.168.29.59
+R1(config)#ip dhcp excluded-address 192.168.29.80 192.168.29.254
+R1(config)#ip dhcp pool LAB-CLIENTS
+R1(dhcp-config)# network 192.168.29.0 255.255.255.0
+R1(dhcp-config)# default-router 192.168.29.20
+R1(dhcp-config)# dns-server 192.168.29.2
+R1(dhcp-config)# domain-name lab.local
+R1(dhcp-config)# lease 0 2
+R1(dhcp-config)#enable secret CHANGE_ME_ENABLE
+R1(config)#username admin privilege 15 secret CHANGE_ME_ADMIN
+R1(config)#ip ssh version 2
+Please create RSA keys to enable SSH (and of atleast 768 bits for SSH v2).
+R1(config)#end
+R1#write
+Building configuration...
+[OK]
+R1#

@@ -1,0 +1,14 @@
+Trying 192.168.29.20...
+Connected to 192.168.29.20.
+Escape character is '^]'.
+ENIT HIDS/NIDS lab - authorized access only
+
+User Access Verification
+
+Password: 
+R1#terminal length 0
+R1#crypto key generate rsa modulus 2048
+              ^
+% Invalid input detected at '^' marker.
+
+R1#

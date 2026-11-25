@@ -1,0 +1,16 @@
+Trying 192.168.29.20...
+Connected to 192.168.29.20.
+Escape character is '^]'.
+
+
+User Access Verification
+
+Password: 
+R1#terminal length 0
+R1#copy running-config tftp://192.168.29.129/R1-before.cfg
+Address or name of remote host [192.168.29.129]? 
+Destination filename [R1-before.cfg]? 
+!!
+1628 bytes copied in 0.520 secs (3131 bytes/sec)
+
+R1#

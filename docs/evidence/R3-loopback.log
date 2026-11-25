@@ -1,0 +1,13 @@
+Warning: Permanently added '10.0.0.6' (RSA) to the list of known hosts.
+ENIT HIDS/NIDS lab - authorized access only
+R3#terminal length 0
+R3#conf t
+Enter configuration commands, one per line.  End with CNTL/Z.
+R3(config)#interface Loopback0
+R3(config-if)# ip address 3.3.3.3 255.255.255.255
+R3(config-if)# ip ospf 1 area 0
+R3(config-if)#end
+R3#write
+Building configuration...
+[OK]
+R3#

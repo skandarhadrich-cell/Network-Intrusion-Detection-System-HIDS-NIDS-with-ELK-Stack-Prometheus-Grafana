@@ -1,0 +1,10 @@
+Warning: Permanently added '10.0.0.2' (RSA) to the list of known hosts.
+ENIT HIDS/NIDS lab - authorized access only
+R2#terminal length 0
+R2#copy running-config tftp://192.168.29.129/R2-final.cfg
+Address or name of remote host [192.168.29.129]? 
+Destination filename [R2-final.cfg]? 
+!!
+2562 bytes copied in 1.176 secs (2179 bytes/sec)
+
+R2#

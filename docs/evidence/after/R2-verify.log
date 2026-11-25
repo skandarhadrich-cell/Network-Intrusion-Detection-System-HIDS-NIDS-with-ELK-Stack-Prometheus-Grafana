@@ -1,0 +1,87 @@
+Warning: Permanently added '10.0.0.2' (RSA) to the list of known hosts.
+ENIT HIDS/NIDS lab - authorized access only
+R2#terminal length 0
+R2#show ip ospf neighbor
+
+Neighbor ID     Pri   State           Dead Time   Address         Interface
+3.3.3.3           1   FULL/DR         00:00:31    10.0.0.6        FastEthernet0/1
+1.1.1.1           1   FULL/BDR        00:00:32    10.0.0.1        FastEthernet0/0
+R2#show ip route ospf
+Codes: L - local, C - connected, S - static, R - RIP, M - mobile, B - BGP
+       D - EIGRP, EX - EIGRP external, O - OSPF, IA - OSPF inter area 
+       N1 - OSPF NSSA external type 1, N2 - OSPF NSSA external type 2
+       E1 - OSPF external type 1, E2 - OSPF external type 2
+       i - IS-IS, su - IS-IS summary, L1 - IS-IS level-1, L2 - IS-IS level-2
+       ia - IS-IS inter area, * - candidate default, U - per-user static route
+       o - ODR, P - periodic downloaded static route, H - NHRP, l - LISP
+       a - application route
+       + - replicated route, % - next hop override
+
+Gateway of last resort is not set
+
+      1.0.0.0/32 is subnetted, 1 subnets
+O        1.1.1.1 [110/2] via 10.0.0.1, 00:01:45, FastEthernet0/0
+      3.0.0.0/32 is subnetted, 1 subnets
+O        3.3.3.3 [110/2] via 10.0.0.6, 00:01:35, FastEthernet0/1
+      10.0.0.0/8 is variably subnetted, 5 subnets, 2 masks
+O        10.0.0.8/30 [110/2] via 10.0.0.6, 00:36:00, FastEthernet0/1
+                     [110/2] via 10.0.0.1, 00:36:00, FastEthernet0/0
+O     192.168.29.0/24 [110/2] via 10.0.0.1, 00:36:00, FastEthernet0/0
+R2#show ip cef 10.0.0.6
+10.0.0.6/32
+  attached to FastEthernet0/1
+R2#show snmp
+Chassis: 4279256517
+Contact: admin@lab.local
+Location: ENIT-lab-GNS3
+1 SNMP packets input
+    0 Bad SNMP version errors
+    0 Unknown community name
+    0 Illegal operation for community name supplied
+    0 Encoding errors
+    2 Number of requested variables
+    0 Number of altered variables
+    1 Get-request PDUs
+    0 Get-next PDUs
+    0 Set-request PDUs
+    0 Input queue packet drops (Maximum queue size 1000)
+12 SNMP packets output
+    0 Too big errors (Maximum packet size 1500)
+    0 No such name errors
+    0 Bad values errors
+    0 General errors
+    1 Response PDUs
+    11 Trap PDUs
+SNMP Dispatcher:
+   queue 0/75 (current/max), 0 dropped
+SNMP Engine:
+   queue 0/1000 (current/max), 0 dropped
+
+SNMP logging: enabled
+    Logging to 192.168.29.129.162, 0/10, 11 sent, 0 dropped.
+R2#show ip ssh
+SSH Enabled - version 2.0
+Authentication methods:publickey,keyboard-interactive,password
+Authentication timeout: 120 secs; Authentication retries: 3
+Minimum expected Diffie Hellman key size : 1024 bits
+IOS Keys in SECSH format(ssh-rsa, base64 encoded):
+ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQDGRUcO+oFchc3o1ARx6wEDUAGsUpmagUrbbuoqDDwQ
+u+NO10eXifegGhUbd+Use5OYr7PDokGRBaEpZtPjLxHLOE1VRnGRRk7mdZ3YBL6udhDbFN08+EescX1i
+fZRoox67qILam0zT7w5JOLuB1L+UPnmIEzD9Qf3CEzk8RSCxS6bjkNpinu5O1RT6AXvowkzdmXWJBGXN
+/q4qhiYHOODRvoN/WYcs9JmbCaIMaYua/AkMklNcdNaavaobjrvfg6ZUi8pjcE42Rac9rTAp0W3kDXor
+BgvNf+cSNFeP+GDnaiGUZ+R3KLgwBw13QyI+kiEj2Dz049gqgvh7Gz9ULR0t                    
+R2#show ntp status
+Clock is synchronized, stratum 4, reference is 192.168.29.129 
+nominal freq is 250.0000 Hz, actual freq is 250.0000 Hz, precision is 2**16
+ntp uptime is 56200 (1/100 of seconds), resolution is 4000
+reference time is EEB0AB35.B008C012 (01:32:53.687 CET Wed Nov 25 2026)
+clock offset is -10.1747 msec, root delay is 252.65 msec
+root dispersion is 33.70 msec, peer dispersion is 1.74 msec
+loopfilter state is 'CTRL' (Normal Controlled Loop), drift is 0.000000000 s/s
+system poll interval is 64, last update was 29 sec ago.
+R2#show ip interface brief
+Interface                  IP-Address      OK? Method Status                Protocol
+FastEthernet0/0            10.0.0.2        YES NVRAM  up                    up      
+FastEthernet0/1            10.0.0.5        YES NVRAM  up                    up      
+Loopback0                  2.2.2.2         YES manual up                    up      
+R2#

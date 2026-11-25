@@ -80,3 +80,73 @@ socket` in the same shell.
 **Cause** — group membership only applies to new login sessions.
 
 **Fix** — `sudo docker …` for the current session, or `newgrp docker` / re-login.
+
+---
+
+## P6 — `crypto key generate rsa` looks unsupported ("Unrecognized command")
+
+**Symptom** — at the privileged prompt, `crypto key ?` lists only `lock` and
+`unlock`; `crypto key generate rsa modulus 2048` returns
+`% Invalid input detected at '^' marker`.
+
+**Cause** — the command is a **global-configuration** command, not an exec
+command. At `R1#` IOS only offers the exec-side `crypto key lock/unlock`
+subcommands. It also needs a domain name, otherwise it answers
+`% Please define a domain-name first.`
+
+**Fix**
+
+```
+conf t
+ip domain name lab.local
+crypto key generate rsa modulus 2048
+end
+```
+
+Verified on all three routers: 2048-bit key generated, `show ip ssh` reports
+`SSH Enabled - version 2.0`.
+
+---
+
+## P7 — Telnet automation fails with EOF / "no password prompt (state 3)"
+
+**Symptom** — pexpect connects, but the session closes before the banner; the
+same host answers fine when tested manually a minute later. Seen when several
+aborted sessions ran in a loop.
+
+**Cause** — IOS has a fixed number of vty lines (`line vty 0 4` = 5). Aborted
+pexpect runs leave TCP sessions in the router's vty table until they time out,
+so new connections are accepted then immediately closed.
+
+**Fix** — run sessions sequentially with a short pause, always send `exit`
+before `close()`, and re-run the failed host alone. Long-term fix is
+`exec-timeout 10 0` (applied) plus `transport input ssh` (applied).
+
+---
+
+## P8 — R2/R3 stuck at `stratum 16` while R1 syncs
+
+**Symptom** — `show ntp status` on R1: synchronized to `192.168.29.129`.
+R2/R3: `Clock is unsynchronized, stratum 16, no reference clock`.
+
+**Cause** — R2/R3 reach Kali through the transit subnet, so their NTP packets
+arrive with source `10.0.0.x`. Chrony had only `allow 192.168.29.0/24` and
+silently dropped them.
+
+**Fix** — add `allow 10.0.0.0/24` to `/etc/chrony/chrony.conf`, restart chrony.
+`chronyc clients` then shows `10.0.0.2` and `10.0.0.9`; all three routers report
+`synchronized, stratum 4`.
+
+---
+
+## P9 — `ssh admin@router < commands` closes before executing
+
+**Symptom** — piping a command file into `ssh -tt` runs the first line only;
+the session ends with `Connection closed by remote host`.
+
+**Cause** — IOS closes the vty when stdin hits EOF, before the buffered input
+is processed. There is no non-interactive "exec channel" like a Linux shell.
+
+**Fix** — use the pexpect driver (`scripts/ios_cli.py --ssh`), which keeps the
+pty open and waits for each prompt. `ssh … "single command"` is fine for
+read-only checks.

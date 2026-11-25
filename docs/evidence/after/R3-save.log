@@ -1,0 +1,10 @@
+Warning: Permanently added '10.0.0.6' (RSA) to the list of known hosts.
+ENIT HIDS/NIDS lab - authorized access only
+R3#terminal length 0
+R3#copy running-config tftp://192.168.29.129/R3-final.cfg
+Address or name of remote host [192.168.29.129]? 
+Destination filename [R3-final.cfg]? 
+!!
+2562 bytes copied in 1.180 secs (2171 bytes/sec)
+
+R3#

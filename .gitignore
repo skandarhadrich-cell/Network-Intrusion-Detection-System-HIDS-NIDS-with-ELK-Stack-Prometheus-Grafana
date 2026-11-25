@@ -16,6 +16,7 @@ data/
 */data/
 **/data/
 *.log
+!docs/evidence/**/*.log
 
 # Packet captures: keep curated evidence, ignore the rest
 *.pcap

@@ -1,0 +1,88 @@
+Warning: Permanently added '192.168.29.20' (RSA) to the list of known hosts.
+ENIT HIDS/NIDS lab - authorized access only
+R1#terminal length 0
+R1#show ip ospf neighbor
+
+Neighbor ID     Pri   State           Dead Time   Address         Interface
+3.3.3.3           1   FULL/DR         00:00:33    10.0.0.9        FastEthernet0/1
+2.2.2.2           1   FULL/DR         00:00:36    10.0.0.2        FastEthernet0/0
+R1#show ip route ospf
+Codes: L - local, C - connected, S - static, R - RIP, M - mobile, B - BGP
+       D - EIGRP, EX - EIGRP external, O - OSPF, IA - OSPF inter area 
+       N1 - OSPF NSSA external type 1, N2 - OSPF NSSA external type 2
+       E1 - OSPF external type 1, E2 - OSPF external type 2
+       i - IS-IS, su - IS-IS summary, L1 - IS-IS level-1, L2 - IS-IS level-2
+       ia - IS-IS inter area, * - candidate default, U - per-user static route
+       o - ODR, P - periodic downloaded static route, H - NHRP, l - LISP
+       a - application route
+       + - replicated route, % - next hop override
+
+Gateway of last resort is not set
+
+      2.0.0.0/32 is subnetted, 1 subnets
+O        2.2.2.2 [110/2] via 10.0.0.2, 00:01:30, FastEthernet0/0
+      3.0.0.0/32 is subnetted, 1 subnets
+O        3.3.3.3 [110/2] via 10.0.0.9, 00:01:30, FastEthernet0/1
+      10.0.0.0/8 is variably subnetted, 5 subnets, 2 masks
+O        10.0.0.4/30 [110/2] via 10.0.0.9, 00:36:00, FastEthernet0/1
+                     [110/2] via 10.0.0.2, 00:36:00, FastEthernet0/0
+R1#show ip cef 10.0.0.6
+10.0.0.4/30
+  nexthop 10.0.0.2 FastEthernet0/0
+  nexthop 10.0.0.9 FastEthernet0/1
+R1#show snmp
+Chassis: 4279256517
+Contact: admin@lab.local
+Location: ENIT-lab-GNS3
+1 SNMP packets input
+    0 Bad SNMP version errors
+    0 Unknown community name
+    0 Illegal operation for community name supplied
+    0 Encoding errors
+    2 Number of requested variables
+    0 Number of altered variables
+    1 Get-request PDUs
+    0 Get-next PDUs
+    0 Set-request PDUs
+    0 Input queue packet drops (Maximum queue size 1000)
+18 SNMP packets output
+    0 Too big errors (Maximum packet size 1500)
+    0 No such name errors
+    0 Bad values errors
+    0 General errors
+    1 Response PDUs
+    17 Trap PDUs
+SNMP Dispatcher:
+   queue 0/75 (current/max), 0 dropped
+SNMP Engine:
+   queue 0/1000 (current/max), 0 dropped
+
+SNMP logging: enabled
+    Logging to 192.168.29.129.162, 0/10, 17 sent, 0 dropped.
+R1#show ip ssh
+SSH Enabled - version 2.0
+Authentication methods:publickey,keyboard-interactive,password
+Authentication timeout: 120 secs; Authentication retries: 3
+Minimum expected Diffie Hellman key size : 1024 bits
+IOS Keys in SECSH format(ssh-rsa, base64 encoded):
+ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQDFxTBYhKPF4JufZrCcg/vJjp3aynNUUId3d8TZi6Qm
+T6AeqiHOjgK1Izhi8A/FbpGnzC9n8hbDymdEN/9YO8KOgGX2aSfgwVUczrDCO3w+aU307GT2YteoG4u+
+bC35sBY3y6zn+eUYFuQLYCr0iPdjooUki0vD/rXztkXyoznIxiXqS8H+v74MYfpuUbkZMz11Zzv4XCIK
+SJ8nauwwJX+cX1wX4ehdvBJRBHEvGhWSX+tjxlYtA0eegCjlQhBWI2viqHNZcxT5mSW/RIhYjh1esdkw
+WEBNrmWWwuALv+SOsR0KWOqPPRcOzRHDmUN/mFwp/7QoA8vpq9o2CCS+KQ3z                    
+R1#show ntp status
+Clock is synchronized, stratum 4, reference is 192.168.29.129 
+nominal freq is 250.0000 Hz, actual freq is 250.0000 Hz, precision is 2**16
+ntp uptime is 115000 (1/100 of seconds), resolution is 4000
+reference time is EEB0AA83.616243D1 (01:29:55.380 CET Wed Nov 25 2026)
+clock offset is -8.9267 msec, root delay is 241.92 msec
+root dispersion is 45.01 msec, peer dispersion is 5.27 msec
+loopfilter state is 'CTRL' (Normal Controlled Loop), drift is -0.000000140 s/s
+system poll interval is 64, last update was 202 sec ago.
+R1#show ip interface brief
+Interface                  IP-Address      OK? Method Status                Protocol
+FastEthernet0/0            10.0.0.1        YES NVRAM  up                    up      
+FastEthernet0/1            10.0.0.10       YES NVRAM  up                    up      
+FastEthernet1/0            192.168.29.20   YES NVRAM  up                    up      
+Loopback0                  1.1.1.1         YES manual up                    up      
+R1#

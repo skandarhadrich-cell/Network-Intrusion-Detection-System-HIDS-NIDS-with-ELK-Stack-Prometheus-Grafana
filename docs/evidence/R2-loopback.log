@@ -1,0 +1,13 @@
+Warning: Permanently added '10.0.0.2' (RSA) to the list of known hosts.
+ENIT HIDS/NIDS lab - authorized access only
+R2#terminal length 0
+R2#conf t
+Enter configuration commands, one per line.  End with CNTL/Z.
+R2(config)#interface Loopback0
+R2(config-if)# ip address 2.2.2.2 255.255.255.255
+R2(config-if)# ip ospf 1 area 0
+R2(config-if)#end
+R2#write
+Building configuration...
+[OK]
+R2#
