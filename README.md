@@ -62,7 +62,7 @@ docs/                  # runbook, problems, ip-plan, brief, evidence
 | 4. Suricata | ✅ 8.0.8 + ET Open + 3 lab rules (all fired) |
 | 5. ELK pipeline | ✅ ES/Kibana 8.19.0 + Filebeat (no Logstash); both indices populated |
 | 6. Prometheus + Grafana | ✅ 13/13 targets up, Grafana dashboard provisioned |
-| 7. Attacks | ⏳ |
+| 7. Attacks | ✅ lab-only recon + brute-force/FIM/discovery; Suricata + Wazuh + ES alerts verified |
 | 8. QoS | ⏳ |
 | 9. Alerting + demo | ⏳ |
 | 10. Documentation | ⏳ |

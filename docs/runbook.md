@@ -750,3 +750,48 @@ flag), P26 (snmp_exporter auth split), P27 (blackbox v0.29 TCP block).
 
 Raw evidence: `docs/evidence/phase6-monitoring-checks.txt`,
 `docs/evidence/phase6-monitoring.md`.
+
+## 12. Phase 7 — Attack simulations (2026-11-26, verified)
+
+### 12.1 Scope
+
+Lab IPs only: R1 `192.168.29.20` and `192.168.56.2`, victim `192.168.56.21`,
+plus the local `/home/lali/labtest` FIM folder. No other address, route,
+adapter, firewall profile or router configuration was changed.
+
+| Technique | Command | Target |
+|---|---|---|
+| ICMP sweep | `ping -c 12 -i 0.2` | R1 `192.168.29.20` |
+| TCP SYN scan | `nmap -sS -F -n` | victim `.21`, R1 `.56.2` |
+| XMAS scan | `nmap -sX -F -n` | victim `.21` |
+| Failed logons (T1110) | `nxc winrm` ×5 as nonexistent `labghost` | victim `.21` |
+| Discovery (T1033/T1087/T1082) | `whoami.exe`, `systeminfo.exe` | victim `.21` |
+| FIM | file create + append | victim `.21`, Kali agent 001 |
+
+### 12.2 NIDS results
+
+Custom Suricata SIDs (definitions in `suricata/rules/local.rules`) went from
+900001 ×5 / 900002 ×1 / 900003 ×1 to **900001 ×7 / 900002 ×2 / 900003 ×2**. The
+same counts appear in `suricata-*` via Filebeat. A scoped tshark capture
+(`docs/evidence/phase7-lab-scan.pcapng`, filter `host .21 or host .20 or host
+.56.2`) contains only the three lab conversations; Suricata's live visibility
+remains limited to Kali-sourced/destined/broadcast traffic.
+
+### 12.3 HIDS results
+
+Five 4625 events on the victim triggered Wazuh base rule 60122 (level 5), then
+lab rule **100102** (level 12, `frequency: 5` / `timeframe: 120`). Discovery
+binaries triggered **100100** (level 8), and file changes triggered **100101**
+(level 10) on both FLARE-VM and Kali. All are indexed in `wazuh-elk-*`
+(100100 = 123, 100101 = 10, 100102 = 1 at capture time). The nonexistent
+`labghost` account avoided any lockout risk to `labadmin` (threshold 10).
+
+### 12.4 Containment
+
+Containment is **policy-based only**: FLARE-VM Adapter 1 is still VirtualBox
+NAT (`10.0.2.15`, gateway `10.0.2.2`) and Adapter 2 is `192.168.56.21/24` with
+blank gateway/DNS. The victim is **not internet-contained** — this must be
+stated in the final report.
+
+Raw evidence: `docs/evidence/phase7-attacks-checks.txt`,
+`docs/evidence/phase7-attacks.md`, `docs/evidence/phase7-lab-scan.pcapng`.

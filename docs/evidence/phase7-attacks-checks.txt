@@ -1,0 +1,56 @@
+# Phase 7 — Attack simulation evidence
+# captured: 2026-11-26T21:33:13Z (UTC)
+
+## Targets (lab IPs only)
+  ICMP sweep     -> 192.168.29.20 (R1)
+  SYN/XMAS scan  -> 192.168.56.21 (FLARE-VM)
+  SYN scan       -> 192.168.56.2  (R1 host-only)
+  failed logons  -> 192.168.56.21 (WinRM, user labghost)
+  FIM/discovery  -> 192.168.56.21 + Kali /home/lali/labtest
+
+## Suricata custom SIDs (before -> after recon)
+  baseline: 900001=5 900002=1 900003=1
+  after:    {900003: 2, 900001: 7, 900002: 2}
+
+## ES indexed Suricata SIDs
+  sid 900001: "count":7
+  sid 900002: "count":2
+  sid 900003: "count":2
+
+## Wazuh alerts from Phase 7 scenarios
+  2026-11-26T20:56:56.145+0000 rule 100100 lvl 8 FLARE-VM | Lab T1033/T1087: Windows discovery tool executed (C:\\Wind
+  2026-11-26T21:30:20.487+0000 rule 100100 lvl 8 FLARE-VM | Lab T1033/T1087: Windows discovery tool executed (C:\\Wind
+  2026-11-26T21:30:20.497+0000 rule 100100 lvl 8 FLARE-VM | Lab T1033/T1087: Windows discovery tool executed (C:\\Wind
+  2026-11-26T21:31:03.274+0000 rule 60122 lvl 5 FLARE-VM | Logon Failure - Unknown user or bad password
+  2026-11-26T21:31:08.769+0000 rule 60122 lvl 5 FLARE-VM | Logon Failure - Unknown user or bad password
+  2026-11-26T21:31:13.710+0000 rule 60122 lvl 5 FLARE-VM | Logon Failure - Unknown user or bad password
+  2026-11-26T21:31:18.737+0000 rule 60122 lvl 5 FLARE-VM | Logon Failure - Unknown user or bad password
+  2026-11-26T21:31:23.619+0000 rule 100102 lvl 12 FLARE-VM | Lab T1110: repeated Windows logon failures (5 in 120 s)
+  2026-11-26T21:32:10.014+0000 rule 100101 lvl 10 FLARE-VM | c:\users\public\labtest\attack-sim.txt
+  2026-11-26T21:32:12.098+0000 rule 100101 lvl 10 FLARE-VM | c:\users\public\labtest\attack-sim.txt
+  2026-11-26T21:32:13.009+0000 rule 100100 lvl 8 FLARE-VM | Lab T1033/T1087: Windows discovery tool executed (C:\\Wind
+  2026-11-26T21:32:13.050+0000 rule 100100 lvl 8 FLARE-VM | Lab T1033/T1087: Windows discovery tool executed (C:\\Wind
+  2026-11-26T21:32:15.034+0000 rule 100101 lvl 10 Lali | /home/lali/labtest/attack-sim.txt
+  2026-11-26T21:32:17.034+0000 rule 100101 lvl 10 Lali | /home/lali/labtest/attack-sim.txt
+
+## ES indexed Wazuh lab rules
+  rule 100100: "count":123
+  rule 100101: "count":10
+  rule 100102: "count":1
+
+## Windows Security 4625 (last 2h)
+  4625_last_2h=5
+
+## Packet capture — IPv4 conversations (lab IPs only)
+  192.168.56.21        <-> 192.168.29.129           269 14 kB         267 39 kB         536 54 kB         1.511702056         8.4115
+  192.168.29.129       <-> 192.168.56.2             104 6,240 bytes     165 9,542 bytes     269 15 kB         2.868300969         2.3336
+  192.168.29.129       <-> 192.168.29.20             24 6,318 bytes      25 2,209 bytes      49 8,527 bytes     0.000000000         4.7615
+
+## Network config unchanged
+eth0             UP             192.168.29.129/24 fe80::20c:29ff:fe77:1465/64 
+default via 192.168.29.2 dev eth0 proto dhcp src 192.168.29.129 metric 101 
+
+## Containment statement
+  Policy-based only. FLARE-VM Adapter 1 remains VirtualBox NAT (10.0.2.15,
+  gw 10.0.2.2) from Phase 1b; the victim is NOT internet-contained.
+  No NAT, routes, adapters, firewall profiles or router config changed here.
