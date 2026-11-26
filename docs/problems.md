@@ -312,6 +312,11 @@ the image already ships it with the right owner.
 which runs `chown wazuh:wazuh /var/ossec/etc/shared/{default,windows}` inside the
 manager. Idempotent; safe to run any time.
 
+The same group directory also lacked the rootcheck databases that ship only in
+`default/`, producing `rootcheck: ERROR: No winmalware file` / `No winapps file`
+on the Windows agent. `wazuh-post-up.sh` now copies `win_*_rcl.txt` into
+`shared/windows/` as well; the errors stopped after the agent reconnected.
+
 ---
 
 ## P15 — Indexer/dashboard unreachable from `127.0.0.1`
@@ -375,3 +380,75 @@ keeps 514 exclusively. Router logs reach ELK through Filebeat in Phase 5, not
 through Wazuh.
 
 **Check** — `sudo ss -ulnp | grep :514` must show **only** `rsyslogd`.
+
+---
+
+## P18 — Windows agent kept an old manager address and a stale key
+
+**Symptom** — after the MSI installed 4.13.0 on the FLARE-VM, the agent logged
+
+```
+ERROR: (1216): Unable to connect to '[192.168.0.166]:1514/tcp'
+```
+
+and never appeared in `agent_control -l`, even though the manager was reachable
+on `192.168.29.129:1514`.
+
+**Cause** — the VM already had a Wazuh agent installed from an earlier lab
+network. `msiexec /i` upgrades in place and **preserves `ossec.conf`**, so both
+the `<client><server><address>` and the
+`<client><enrollment><manager_address>` still pointed at `192.168.0.166`.
+`client.keys` also still held the old enrolment (`002 PFA <key>`), so the agent
+presented an ID the manager did not know (`remoted: Invalid ID 002`).
+
+**Fix** — on the victim, as Administrator:
+
+```powershell
+$f = "C:\Program Files (x86)\ossec-agent\ossec.conf"
+(Get-Content $f -Raw) -replace '192\.168\.0\.166','192.168.29.129' | Set-Content $f -Encoding UTF8
+Remove-Item "C:\Program Files (x86)\ossec-agent\client.keys" -Force
+Restart-Service WazuhSvc
+```
+
+The agent re-enrolled automatically through `authd` (1515) and received a new
+ID. A stale duplicate (`002 PFA`) was left behind and removed with
+`manage_agents -r 002`.
+
+**Lesson** — on a reused VM, check `ossec.conf` and `client.keys` before
+blaming the network. A clean install (no previous agent) does not hit this.
+
+---
+
+## P19 — `<groups>` inside `<client>` is rejected (error 1230)
+
+**Symptom** — after adding `<groups>windows</groups>` under `<client>`, the agent
+refused to start:
+
+```
+ERROR: (1230): Invalid element in the configuration: 'groups'.
+ERROR: (1202): Configuration error at 'ossec.conf'.
+ERROR: (1215): No client configured. Exiting.
+```
+
+**Cause** — in Wazuh 4.x the agent's group list is an **`<enrollment>`** option,
+not a `<client>` option.
+
+**Fix** — either put it in the right block:
+
+```xml
+<client>
+  <enrollment>
+    <groups>windows</groups>
+  </enrollment>
+</client>
+```
+
+or leave `ossec.conf` alone and assign the group on the manager:
+
+```bash
+docker exec -it hids-nids-lab-wazuh.manager-1 \
+  /var/ossec/bin/agent_groups -a -i 003 -g windows
+```
+
+The MSI property `WAZUH_AGENT_GROUP=windows` writes the correct block on a clean
+install; it does nothing when an old `ossec.conf` is preserved (see P18).

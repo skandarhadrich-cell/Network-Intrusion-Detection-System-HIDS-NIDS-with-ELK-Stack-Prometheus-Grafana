@@ -41,20 +41,18 @@ No port is bound to `0.0.0.0`, so the stack is not exposed to the physical LAN.
 ```
 ID: 000, Name: wazuh.manager (server), IP: 127.0.0.1, Active/Local
 ID: 001, Name: Lali, IP: any, Active
+ID: 003, Name: FLARE-VM, IP: any, Active
 ```
 
-Kali agent 4.13.0-1 (apt, pinned + held) enrolled with
-`Valid key received` and `Connected to the server ([192.168.29.129]:1514/tcp)`,
-group `default`, centralized config applied (`merged.mg` contains the
-`/home/lali/labtest` realtime FIM block).
+| Agent | Version | Group | FIM | Notes |
+|---|---|---|---|---|
+| 001 `Lali` | 4.13.0-1 (apt, pinned + held) | `default` | realtime `/home/lali/labtest` | enrolled via `Valid key received`, connected to `[192.168.29.129]:1514/tcp` |
+| 003 `FLARE-VM` | 4.13.0 (MSI) | `windows` | realtime `c:\users\public\labtest` + `hosts` | Win10 Home, Sysmon64 running, enrolled after clearing a stale key (P18) |
 
-Windows agent: **awaiting one command in the VM**. WinRM (`5985`, `5986`) and
-SMB (`445`) are open on `192.168.56.21`, but no Windows credential was available
-on Kali. `scripts/windows/serve-bootstrap.sh` renders a one-shot PowerShell
-bootstrap (dedicated `labadmin` account, password from `.env`, WinRM, agent
-4.13.0 pinned, `windows` group, `C:\Users\Public\labtest`, Sysmon report) and
-serves it at `http://192.168.29.129:8000/bootstrap.ps1`. The rendered script
-parses cleanly under `pwsh`.
+Management access: dedicated local admin `labadmin` (password in `.env`,
+never committed); WinRM `5985` NTLM works from Kali. The one-shot bootstrap
+server was stopped and the rendered script deleted. Raw output:
+[`phase3-wazuh-windows.txt`](phase3-wazuh-windows.txt).
 
 ## 5. Custom rules (loaded and proven)
 
@@ -67,6 +65,8 @@ parses cleanly under `pwsh`.
 Live proof for 100101 (from `alerts.json`, also indexed in
 `wazuh-alerts-*`):
 
+Linux agent 001:
+
 ```
 2026-11-26T02:58:36.612+0000 rule 100101 level 10
   /home/lali/labtest/fim-test.txt   modified  md5 0076240e
@@ -74,9 +74,18 @@ Live proof for 100101 (from `alerts.json`, also indexed in
   /home/lali/labtest/new-file-*.txt added     md5 d41d8cd9
 ```
 
-Rules 100100 and 100102 need Windows telemetry; they are validated
-syntactically (`wazuh-analysisd -t`, manager start without rule errors) and will
-be exercised in Phase 7.
+Windows agent 003 (group `windows` config applied):
+
+```
+2026-11-26T03:23:38.437+0000 rule 100101 level 10 agent FLARE-VM
+  c:\users\public\labtest\win-fim-003.txt | added
+2026-11-26T03:23:40.519+0000 rule 100101 level 10 agent FLARE-VM
+  c:\users\public\labtest\win-fim-003.txt | modified
+```
+
+Rule 100100 also fired on Windows from Sysmon event 1 for `whoami.exe` and
+`systeminfo.exe` (level 8, agent `FLARE-VM`). Rule 100102 is loaded and awaits a
+logon-failure scenario in Phase 7.
 
 ## 6. Operational notes
 
@@ -87,5 +96,8 @@ be exercised in Phase 7.
 - `scripts/check-lab.sh` now verifies the three containers, indexer health and
   active agents.
 - Deviations/troubleshooting recorded as P12 (agent version skew), P13 (API
-  password policy), P14 (merged.mg permissions), P15 (loopback publishing),
-  P16 (realtime FIM watch).
+  password policy), P14 (merged.mg permissions / rootcheck databases), P15
+  (loopback publishing), P16 (realtime FIM watch), P17 (UDP 514 conflict),
+  P18 (stale Windows agent config/key), P19 (`<groups>` placement).
+- The Windows agent is named `FLARE-VM` (ID 003); the Windows hostname is `PFA`.
+  The stale duplicate `002 PFA` was removed from the manager.

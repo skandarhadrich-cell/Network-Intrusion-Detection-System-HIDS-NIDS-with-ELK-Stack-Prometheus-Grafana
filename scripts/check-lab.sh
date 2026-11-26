@@ -69,7 +69,7 @@ fi
 agents=$($DC -f "$REPO/docker-compose.yml" exec -T wazuh.manager /var/ossec/bin/agent_control -l 2>/dev/null | grep "Active" | grep -vc "server")
 [ "${agents:-0}" -ge 1 ] && ok "$agents active agent(s)" || warn "no active agents enrolled"
 $DC -f "$REPO/docker-compose.yml" exec -T wazuh.manager /var/ossec/bin/agent_control -l 2>/dev/null |
-  awk -F'Name: |, IP|, Active' '/Active/{print "       "$2}' | sed 's/^/  /'
+  awk -F'Name: |, IP|, Active' '/Active/ && !/server/{print "       "$2}' | sed 's/^/  /'
 
 echo "== Lab reachability (lab IPs only) =="
 for target in "$R1" "$R1_HOSTONLY" "$WIN"; do

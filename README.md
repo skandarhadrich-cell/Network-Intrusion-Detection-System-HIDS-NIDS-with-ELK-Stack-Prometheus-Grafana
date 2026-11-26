@@ -58,7 +58,7 @@ docs/                  # runbook, problems, ip-plan, brief, evidence
 |---|---|
 | 1. Foundations | ✅ |
 | 2. Topology & IOS services | ✅ |
-| 3. Wazuh | ✅ manager/indexer/dashboard + Kali agent; Windows agent pending |
+| 3. Wazuh | ✅ stack + Kali agent 001 + Windows agent 003 (Sysmon + FIM) |
 | 4. Suricata | ⏳ |
 | 5. ELK pipeline | ⏳ |
 | 6. Prometheus + Grafana | ⏳ |

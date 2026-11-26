@@ -1,0 +1,53 @@
+# Phase 3 — Windows agent evidence
+# captured: 2026-11-26T03:28:09Z (UTC)
+
+## manager: agents
+
+Wazuh agent_control. List of available agents:
+   ID: 000, Name: wazuh.manager (server), IP: 127.0.0.1, Active/Local
+   ID: 001, Name: Lali, IP: any, Active
+   ID: 003, Name: FLARE-VM, IP: any, Active
+
+List of agentless devices:
+
+
+## manager: agent 003 detail
+
+Wazuh agent_control. Agent information:
+   Agent ID:   003
+   Agent Name: FLARE-VM
+   IP address: any
+   Status:     Active
+
+   Operating system:    Microsoft Windows 10 Home
+   Client version:      Wazuh v4.13.0
+   Configuration hash:  4e436714501c5d5d921fa2ea2a035e8b
+   Shared file hash:    3f3fc4f1896e61fb1689e44603f331ab
+   Last keep alive:     1795663682
+
+   Syscheck last started at:  Thu Nov 26 03:28:00 2026
+
+## manager: groups
+Groups (2):
+  default (1)
+  windows (1)
+Unassigned agents: 0.
+
+## manager: alerts from agent 003 (100100/100101)
+2026-11-26T03:22:43.559+0000 rule 100100 level 8 agent FLARE-VM | {"win":{"system":{"providerName":"Microsoft-Window
+2026-11-26T03:22:43.579+0000 rule 100100 level 8 agent FLARE-VM | {"win":{"system":{"providerName":"Microsoft-Window
+2026-11-26T03:22:43.600+0000 rule 100100 level 8 agent FLARE-VM | {"win":{"system":{"providerName":"Microsoft-Window
+2026-11-26T03:23:38.437+0000 rule 100101 level 10 agent FLARE-VM | c:\users\public\labtest\win-fim-003.txt
+2026-11-26T03:23:40.519+0000 rule 100101 level 10 agent FLARE-VM | c:\users\public\labtest\win-fim-003.txt
+2026-11-26T03:23:41.446+0000 rule 100100 level 8 agent FLARE-VM | {"win":{"system":{"providerName":"Microsoft-Window
+
+## victim: services / config / rootcheck
+WINRM                    192.168.56.21   5985   PFA              [*] Windows 10 / Server 2019 Build 19041 (name:PFA) (domain:PFA)
+WINRM                    192.168.56.21   5985   PFA              [+] PFA\labadmin:<redacted> (Pwn3d!)
+WINRM                    192.168.56.21   5985   PFA              [+] Executed command (shell type: powershell)
+WINRM                    192.168.56.21   5985   PFA              WazuhSvc=Running
+WINRM                    192.168.56.21   5985   PFA              Sysmon64=Running
+WINRM                    192.168.56.21   5985   PFA              2026/11/25 19:18:44 rootcheck: ERROR: No winapps file: './shared/win_applications_rcl.txt'
+WINRM                    192.168.56.21   5985   PFA              2026/11/25 19:21:19 wazuh-agent: INFO: (4102): Connected to the server ([192.168.29.129]:1514/tcp).
+WINRM                    192.168.56.21   5985   PFA              2026/11/25 19:21:44 wazuh-agent: INFO: (4102): Connected to the server ([192.168.29.129]:1514/tcp).
+WINRM                    192.168.56.21   5985   PFA              2026/11/25 19:22:42 wazuh-agent: INFO: (4102): Connected to the server ([192.168.29.129]:1514/tcp).

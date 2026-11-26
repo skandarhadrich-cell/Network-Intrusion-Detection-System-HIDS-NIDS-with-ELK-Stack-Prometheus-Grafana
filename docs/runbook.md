@@ -521,7 +521,41 @@ After either path, verify from Kali:
 
 ```bash
 sudo docker exec hids-nids-lab-wazuh.manager-1 /var/ossec/bin/agent_control -l
-sudo docker exec hids-nids-lab-wazuh.manager-1 /var/ossec/bin/agent_groups -l -i 002
+sudo docker exec hids-nids-lab-wazuh.manager-1 /var/ossec/bin/agent_groups -l -i 003
 ```
 
-Status: bootstrap served and awaiting the one command in the VM.
+### 8.7 Windows agent — result (verified)
+
+The bootstrap ran in the VM and created `labadmin` (password in `.env`); WinRM
+`5985` authenticates with NTLM as `PFA\labadmin`. The VM already had an older
+Wazuh agent, so the MSI preserved `ossec.conf` pointing at `192.168.0.166` plus
+a stale `002 PFA` key (P18). Both addresses were changed to `192.168.29.129`,
+`client.keys` was removed, and the agent re-enrolled:
+
+```
+ID: 003, Name: FLARE-VM, IP: any, Active
+Operating system: Microsoft Windows 10 Home
+Client version:   Wazuh v4.13.0
+Group:            windows (1)
+WazuhSvc: Running   Sysmon64: Running
+```
+
+Centralized group config applied: agent log shows
+`Analyzing event log: 'Microsoft-Windows-Sysmon/Operational'`, `Security`,
+`Microsoft-Windows-PowerShell/Operational`, FIM frequency 300 s, realtime on
+`c:\users\public\labtest` and `C:\Windows\System32\drivers\etc\hosts`.
+
+Live alerts from agent 003:
+
+```
+rule 100101 level 10 | c:\users\public\labtest\win-fim-003.txt | added / modified
+rule 100100 level 8  | whoami.exe / systeminfo.exe via Sysmon event 1
+```
+
+Rule 100102 (5×4625/120 s) is loaded but needs a Phase 7 logon-failure scenario.
+The `windows` group needed the rootcheck databases copied from `default/`
+(`scripts/wazuh-post-up.sh` now does this automatically; see the note in P14).
+The one-shot HTTP bootstrap server was stopped and the rendered script (which
+contained the password) deleted; it can be regenerated at any time.
+
+Raw evidence: `docs/evidence/phase3-wazuh-windows.txt`.
