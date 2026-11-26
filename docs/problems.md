@@ -480,3 +480,82 @@ prints only the header because Suricata renames its main thread to
 ```bash
 ps -o pid,rss,etime,args -p "$(cat /run/suricata/suricata.pid)"
 ```
+
+---
+
+## P21 — Kibana encryption key: placeholder value and wrong env-var name
+
+**Symptom** — Kibana logs:
+
+```
+[WARN][plugins.encryptedSavedObjects] Saved objects encryption key is not set.
+[WARN][plugins.actions] APIs are disabled because the Encrypted Saved Objects
+      plugin is missing encryption key.
+[WARN][plugins.alerting] APIs are disabled because ... missing encryption key.
+```
+
+Two separate causes:
+
+1. `.env` still held the literal `CHANGE_ME_32_chars_min` (22 characters).
+2. Passing `KIBANA_ENCRYPTION_KEY=` as a container environment variable does
+   nothing: Kibana maps environment variables to dotted config keys by upper
+   casing them and replacing dots with underscores.
+
+**Fix** — generate a real key (git-ignored) and map it to the correct names:
+
+```bash
+openssl rand -hex 16        # 32 chars → KIBANA_ENCRYPTION_KEY in .env
+```
+
+```yaml
+environment:
+  - XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY=${KIBANA_ENCRYPTION_KEY}
+  - XPACK_REPORTING_ENCRYPTIONKEY=${KIBANA_ENCRYPTION_KEY}
+```
+
+After recreating Kibana the warnings disappear. This matters for Phase 9:
+without the encrypted-saved-objects key, alerting connectors cannot be created.
+
+---
+
+## P22 — Kibana will not authenticate with the `elastic` superuser
+
+**Symptom** — setting `ELASTICSEARCH_USERNAME=elastic` for Kibana leads to a
+refusal to start; Kibana requires the built-in `kibana_system` user.
+
+**Fix** — `scripts/elk-init.sh` calls Elasticsearch's security API after the
+cluster is healthy:
+
+```bash
+curl -u "elastic:$ELASTIC_PASSWORD" -X POST \
+  http://127.0.0.1:9201/_security/user/kibana_system/_password \
+  -H 'Content-Type: application/json' \
+  -d "{\"password\":\"$ELASTIC_PASSWORD\"}"
+```
+
+The same git-ignored lab password is used for both accounts; no second secret
+is created. Kibana then starts with `ELASTICSEARCH_USERNAME=kibana_system`.
+
+---
+
+## P23 — Kibana 8.19 data-view API requires a nested body and `timeFieldName`
+
+**Symptom** — `POST /api/data_views/data_view` returned:
+
+```
+400 [request body.data_view.title]: expected value of type [string] but got [undefined]
+400 [request body.data_view.timeField]: definition for this key is missing
+```
+
+**Cause** — the 8.19 API expects the object nested under `data_view`, and the
+time-field key is `timeFieldName` (not `timeField`).
+
+**Fix** — `scripts/elk-init.sh` now posts:
+
+```json
+{"data_view":{"title":"suricata-*","name":"suricata-logs","timeFieldName":"@timestamp"}}
+```
+
+It also skips views that already exist, so it is idempotent. Note that
+`GET /api/data_views` (the list) omits `timeFieldName`; query
+`GET /api/data_views/data_view/{id}` to confirm it (`@timestamp`).

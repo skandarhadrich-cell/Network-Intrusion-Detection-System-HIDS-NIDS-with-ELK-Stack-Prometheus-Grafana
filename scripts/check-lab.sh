@@ -71,6 +71,37 @@ agents=$($DC -f "$REPO/docker-compose.yml" exec -T wazuh.manager /var/ossec/bin/
 $DC -f "$REPO/docker-compose.yml" exec -T wazuh.manager /var/ossec/bin/agent_control -l 2>/dev/null |
   awk -F'Name: |, IP|, Active' '/Active/ && !/server/{print "       "$2}' | sed 's/^/  /'
 
+echo "== ELK pipeline (Phase 5) =="
+ELK_COMPOSE="$REPO/docker-compose.elk.yml"
+elk_running=$($DC -f "$ELK_COMPOSE" ps --status running --services 2>/dev/null | sort | tr '\n' ' ')
+if [ "$elk_running" = "elasticsearch filebeat kibana " ]; then
+  ok "elasticsearch + filebeat + kibana running"
+else
+  warn "ELK containers running: ${elk_running:-none} (expected all three)"
+fi
+if [ -f "$REPO/.env" ]; then (
+  set -a; . "$REPO/.env"; set +a
+  es_health=$(curl -sf --max-time 5 -u "elastic:$ELASTIC_PASSWORD" \
+    "http://127.0.0.1:${ELASTICSEARCH_PORT:-9201}/_cluster/health" 2>/dev/null |
+    grep -o '"status":"[a-z]*"' | cut -d'"' -f4)
+  if [ "$es_health" = "green" ] || [ "$es_health" = "yellow" ]; then
+    ok "Elasticsearch health: $es_health (yellow = single-node, expected)"
+  else
+    bad "Elasticsearch health: ${es_health:-unreachable}"
+  fi
+  for pat in suricata-* wazuh-elk-*; do
+    n=$(curl -sf --max-time 5 -u "elastic:$ELASTIC_PASSWORD" \
+      "http://127.0.0.1:${ELASTICSEARCH_PORT:-9201}/${pat}/_count" 2>/dev/null |
+      grep -o '"count":[0-9]*' | cut -d: -f2)
+    [ -n "$n" ] && ok "$pat docs: $n" || warn "$pat index missing/empty"
+  done
+  code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 \
+    "http://127.0.0.1:${KIBANA_PORT:-5602}/api/status" 2>/dev/null)
+  [ "$code" = "200" ] && ok "Kibana API HTTP 200" || warn "Kibana API HTTP ${code:-000}"
+); else
+  warn ".env missing — cannot query ELK"
+fi
+
 echo "== Lab reachability (lab IPs only) =="
 for target in "$R1" "$R1_HOSTONLY" "$WIN"; do
   if ping -c1 -W1 "$target" >/dev/null 2>&1; then ok "$target reachable"; else warn "$target unreachable (topology up? VM powered on?)"; fi

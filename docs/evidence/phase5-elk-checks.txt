@@ -1,0 +1,58 @@
+# Phase 5 — ELK pipeline evidence
+# captured: 2026-11-26T21:05:01Z (UTC)
+
+## compose project + services (no Logstash)
+SERVICE         IMAGE                                     STATUS
+elasticsearch   elasticsearch:8.19.0                      Up 4 minutes (healthy)
+filebeat        docker.elastic.co/beats/filebeat:8.19.0   Up 3 minutes
+kibana          kibana:8.19.0                             Up 2 minutes
+
+## host port bindings (lab IP + loopback only)
+127.0.0.1:5602
+127.0.0.1:9201
+192.168.29.129:5602
+192.168.29.129:9201
+
+## versions
+Elasticsearch: 8.19.0
+Kibana API: overall: available (8.19.0 image tag; /api/status has no version field)
+Filebeat: Attempting to connect to Elasticsearch version 8.19.0
+
+## heap caps (actual)
+ES heap_max_in_bytes: 1073741824
+Wazuh indexer OPENSEARCH_JAVA_OPTS: -Xms1024m -Xmx1024m
+Wazuh indexer running JVM args: -Xms1024m -Xmx1024m
+
+## indices + docs
+health status index                uuid                   pri rep docs.count docs.deleted store.size pri.store.size dataset.size
+yellow open   wazuh-elk-2026.11.26 V4r69ObZTi-Hz3jKgEKWvw   1   1       3244            0      4.6mb          4.6mb        4.6mb
+yellow open   suricata-2026.11.26  DckVxuwWTCKKrTbcCNyKuA   1   1       1110            0      2.5mb          2.5mb        2.5mb
+suricata-*: "count":1110
+wazuh-elk-*: "count":3244
+
+## routing proof (first document per index)
+suricata-2026.11.26 | event.dataset: suricata.eve | @timestamp: 2026-11-26T21:01:43.184Z
+wazuh-elk-2026.11.26 | event.dataset: wazuh.alert | @timestamp: 2026-11-26T21:01:43.236Z
+
+## custom NIDS rules found in ES
+sid 900001: "count":5
+sid 900002: "count":1
+sid 900003: "count":1
+
+## Kibana data views
+suricata-* | timeFieldName: @timestamp (individual GET; the list endpoint omits it)
+wazuh-elk-* | timeFieldName: @timestamp (individual GET)
+
+## container memory / host RAM
+hids-nids-elk-elasticsearch-1	1.7GiB / 11.37GiB
+hids-nids-elk-filebeat-1	116.8MiB / 11.37GiB
+hids-nids-elk-kibana-1	690.2MiB / 11.37GiB
+hids-nids-lab-wazuh.dashboard-1	161.7MiB / 11.37GiB
+hids-nids-lab-wazuh.indexer-1	1.49GiB / 11.37GiB
+hids-nids-lab-wazuh.manager-1	466.6MiB / 11.37GiB
+               total        used        free      shared  buff/cache   available
+Mem:            11Gi       7.0Gi       514Mi        45Mi       4.2Gi       4.3Gi
+
+## secret hygiene
+rendered filebeat.yml mode: 600
+git-ignored: elk/config/filebeat.yml

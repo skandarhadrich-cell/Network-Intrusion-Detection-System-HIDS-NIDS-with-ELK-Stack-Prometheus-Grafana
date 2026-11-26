@@ -1,0 +1,82 @@
+# Phase 5 — ELK pipeline (Elasticsearch + Kibana + Filebeat). NO Logstash.
+# Separate compose project so the Wazuh stack (hids-nids-lab) is untouched.
+#
+#   ./scripts/elk-init.sh                 # render secrets, sync kibana_system
+#   docker compose -f docker-compose.elk.yml up -d
+#   https://192.168.29.129:5602           # Kibana (lab IP + loopback only)
+#
+# Host ports: Elasticsearch 9201, Kibana 5602 (see .env). Nothing on 0.0.0.0.
+name: hids-nids-elk
+
+services:
+  elasticsearch:
+    image: elasticsearch:8.19.0
+    hostname: elasticsearch
+    restart: always
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=true
+      - xpack.security.http.ssl.enabled=false
+      - xpack.ml.enabled=false
+      - ELASTIC_PASSWORD=${ELASTIC_PASSWORD:?set ELASTIC_PASSWORD in .env}
+      - ES_JAVA_OPTS=-Xms${ELASTICSEARCH_HEAP_MB:-1024}m -Xmx${ELASTICSEARCH_HEAP_MB:-1024}m
+    ulimits:
+      memlock:
+        soft: -1
+        hard: -1
+      nofile:
+        soft: 65536
+        hard: 65536
+    ports:
+      - "192.168.29.129:${ELASTICSEARCH_PORT:-9201}:9200"
+      - "127.0.0.1:${ELASTICSEARCH_PORT:-9201}:9200"
+    volumes:
+      - elasticsearch-data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf -u elastic:$$ELASTIC_PASSWORD http://localhost:9200/_cluster/health >/dev/null"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+
+  kibana:
+    image: kibana:8.19.0
+    hostname: kibana
+    restart: always
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    environment:
+      - ELASTICSEARCH_HOSTS=http://elasticsearch:9200
+      - ELASTICSEARCH_USERNAME=kibana_system
+      - ELASTICSEARCH_PASSWORD=${ELASTIC_PASSWORD:?set ELASTIC_PASSWORD in .env}
+      # Kibana maps env vars to config keys: xpack.encryptedSavedObjects.encryptionKey
+      # and xpack.reporting.encryptionKey. Without these, alerting APIs are disabled.
+      - XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY=${KIBANA_ENCRYPTION_KEY:?set a 32-char key in .env}
+      - XPACK_REPORTING_ENCRYPTIONKEY=${KIBANA_ENCRYPTION_KEY:?set a 32-char key in .env}
+      - SERVER_PUBLICBASEURL=http://192.168.29.129:${KIBANA_PORT:-5602}
+    ports:
+      - "192.168.29.129:${KIBANA_PORT:-5602}:5601"
+      - "127.0.0.1:${KIBANA_PORT:-5602}:5601"
+
+  filebeat:
+    image: docker.elastic.co/beats/filebeat:8.19.0
+    hostname: filebeat
+    user: "0"
+    restart: always
+    command: ["filebeat", "-e", "--strict.perms=false", "-c", "/usr/share/filebeat/filebeat.yml"]
+    depends_on:
+      elasticsearch:
+        condition: service_healthy
+    volumes:
+      - ./elk/config/filebeat.yml:/usr/share/filebeat/filebeat.yml:ro
+      - /var/log/suricata:/var/log/suricata:ro
+      - wazuh_logs:/var/ossec/logs:ro
+      - filebeat-data:/usr/share/filebeat/data
+
+volumes:
+  elasticsearch-data:
+  filebeat-data:
+  # Wazuh project owns this volume; mount it read-only for HIDS alert shipping.
+  wazuh_logs:
+    external: true
+    name: hids-nids-lab_wazuh_logs

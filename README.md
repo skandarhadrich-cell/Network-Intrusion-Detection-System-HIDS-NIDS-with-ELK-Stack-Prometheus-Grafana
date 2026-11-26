@@ -60,7 +60,7 @@ docs/                  # runbook, problems, ip-plan, brief, evidence
 | 2. Topology & IOS services | ✅ |
 | 3. Wazuh | ✅ stack + Kali agent 001 + Windows agent 003 (Sysmon + FIM) |
 | 4. Suricata | ✅ 8.0.8 + ET Open + 3 lab rules (all fired) |
-| 5. ELK pipeline | ⏳ |
+| 5. ELK pipeline | ✅ ES/Kibana 8.19.0 + Filebeat (no Logstash); both indices populated |
 | 6. Prometheus + Grafana | ⏳ |
 | 7. Attacks | ⏳ |
 | 8. QoS | ⏳ |

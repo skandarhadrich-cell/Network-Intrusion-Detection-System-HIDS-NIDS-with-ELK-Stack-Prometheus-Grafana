@@ -628,3 +628,73 @@ refresh does not overwrite the local rules or the customized YAML.
 
 Raw evidence: `docs/evidence/phase4-suricata-checks.txt`,
 `docs/evidence/phase4-suricata.md`.
+
+## 10. Phase 5 — ELK pipeline (2026-11-26)
+
+### 10.1 Design (Filebeat only, NO Logstash)
+
+| Service | Version | Host port(s) | Notes |
+|---|---|---|---|
+| Elasticsearch | 8.19.0 | `192.168.29.129:9201`, `127.0.0.1:9201` | single node, security on, HTTP TLS off, heap 1024 MB |
+| Kibana | 8.19.0 | `192.168.29.129:5602`, `127.0.0.1:5602` | auth via `kibana_system` |
+| Filebeat | 8.19.0 | none | container, reads two JSON logs, writes to ES directly |
+
+Separate compose project `hids-nids-elk` in `docker-compose.elk.yml`: the Wazuh
+stack (`hids-nids-lab`) is not modified. No port is bound to `0.0.0.0`. Filebeat
+has two `filestream` inputs with `ndjson` parsing:
+
+- `/var/log/suricata/eve.json` (bind mount) → `suricata-%{+yyyy.MM.dd}`
+- `/var/ossec/logs/alerts/alerts.json` (read-only mount of the Wazuh named
+  volume) → `wazuh-elk-%{+yyyy.MM.dd}`
+
+Routing uses `output.elasticsearch.indices` with `when.equals.event.dataset`;
+ILM/template setup is disabled and dynamic mappings are used (lab scope).
+
+Secrets live only in git-ignored `.env` and the rendered
+`elk/config/filebeat.yml` (mode 600). `KIBANA_ENCRYPTION_KEY` must be ≥ 32
+characters (`openssl rand -hex 16`) and is passed to Kibana as
+`XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY` /
+`XPACK_REPORTING_ENCRYPTIONKEY` — the generic name is **not** a Kibana
+config key, and without the mapping the alerting APIs are disabled (P21).
+Elasticsearch reports `yellow` because a single-node cluster cannot assign
+replicas; this is expected and not a fault.
+
+### 10.2 Bring-up
+
+```bash
+./scripts/elk-init.sh                              # render filebeat.yml, check .env
+docker compose -f docker-compose.elk.yml up -d
+./scripts/elk-init.sh                              # sync kibana_system + data views
+```
+
+The second init run changes the built-in `kibana_system` password to
+`ELASTIC_PASSWORD` (Kibana refuses to start as `elastic`) and creates data views
+`suricata-*` and `wazuh-elk-*`.
+
+### 10.3 Verification commands
+
+```bash
+curl -s -u "elastic:$ELASTIC_PASSWORD" http://127.0.0.1:9201/_cat/indices?v
+curl -s -u "elastic:$ELASTIC_PASSWORD" http://127.0.0.1:9201/suricata-*/_count
+curl -s -u "elastic:$ELASTIC_PASSWORD" http://127.0.0.1:9201/wazuh-elk-*/_count
+curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:5602/api/status
+docker compose -f docker-compose.elk.yml logs filebeat | tail -20
+```
+
+### 10.4 Result (verified)
+
+All three services are up; ES health `yellow` (single node, expected) and Kibana
+API returns 200/`available`. Heap caps: ES `heap_max_in_bytes = 1073741824`
+(1024 MiB), Wazuh indexer `-Xms1024m -Xmx1024m` in the running JVM. Ports are
+bound only to `192.168.29.129` and `127.0.0.1`; no `0.0.0.0`.
+
+Filebeat ships both logs into daily indices with correct routing: `suricata-*`
+1110 docs (`event.dataset: suricata.eve`), `wazuh-elk-*` 3244 docs
+(`event.dataset: wazuh.alert`). Custom SIDs 900001–900003 are searchable in ES.
+Kibana data views `suricata-*` and `wazuh-elk-*` use `@timestamp`.
+
+Resource use: ES 1.7 GiB, Kibana 690 MiB, Filebeat 117 MiB; ~4.3 GiB free on the
+host. No topology, IP, route or Wazuh-stack changes were made.
+
+Raw evidence: `docs/evidence/phase5-elk-checks.txt`,
+`docs/evidence/phase5-elk.md`.
