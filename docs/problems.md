@@ -559,3 +559,25 @@ time-field key is `timeFieldName` (not `timeField`).
 It also skips views that already exist, so it is idempotent. Note that
 `GET /api/data_views` (the list) omits `timeFieldName`; query
 `GET /api/data_views/data_view/{id}` to confirm it (`@timestamp`).
+
+---
+
+## P24 — `.env` still contained the example passwords
+
+**Symptom** — a secret scan of tracked files reported that the live values of
+`ELASTIC_PASSWORD` and `GRAFANA_ADMIN_PASSWORD` were also present in
+`.env.example`: both were still the literal `CHANGE_ME_...` placeholders from
+the template.
+
+**Risk** — the Elasticsearch/Kibana/Filebeat stack was using a publicly known
+password. `.env` is git-ignored, but that alone does not help if the value is a
+template default.
+
+**Fix** — generated fresh 32-character values with `openssl rand -hex 16` into
+the git-ignored `.env` (mode 600), then rotated the ES `elastic` user through
+`_security/user/elastic/_password`, re-rendered `filebeat.yml`, re-created the
+three ELK containers and re-synced `kibana_system` with `scripts/elk-init.sh`.
+Verification: new password → HTTP 200, old password → HTTP 401.
+`scripts/elk-init.sh` now refuses to run if either value still matches
+`.env.example`, so this cannot recur silently. Grafana's rotated password is
+ready for Phase 6.

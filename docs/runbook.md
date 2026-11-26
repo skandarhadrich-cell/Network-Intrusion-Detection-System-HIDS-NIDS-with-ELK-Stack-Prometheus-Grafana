@@ -694,7 +694,9 @@ Filebeat ships both logs into daily indices with correct routing: `suricata-*`
 Kibana data views `suricata-*` and `wazuh-elk-*` use `@timestamp`.
 
 Resource use: ES 1.7 GiB, Kibana 690 MiB, Filebeat 117 MiB; ~4.3 GiB free on the
-host. No topology, IP, route or Wazuh-stack changes were made.
+host. No topology, IP, route or Wazuh-stack changes were made. Example passwords
+left in `.env` by the template were rotated after this capture (P24); the old
+value now returns HTTP 401 and `elk-init.sh` refuses placeholders.
 
 Raw evidence: `docs/evidence/phase5-elk-checks.txt`,
 `docs/evidence/phase5-elk.md`.

@@ -52,6 +52,10 @@ Kibana data views `suricata-*` and `wazuh-elk-*` exist with time field
   `XPACK_ENCRYPTEDSAVEDOBJECTS_ENCRYPTIONKEY` /
   `XPACK_REPORTING_ENCRYPTIONKEY` so alerting APIs are enabled (P21).
 - Rendered `elk/config/filebeat.yml` is mode 600 and git-ignored.
+- After the checks below, the example passwords still present in `.env` were
+  rotated (P24): new `ELASTIC_PASSWORD` → ES HTTP 200, old value → HTTP 401;
+  all three ELK containers were re-created and `filebeat.yml` re-rendered.
+  `scripts/elk-init.sh` now rejects example placeholders.
 
 ## Resource use
 

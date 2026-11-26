@@ -13,6 +13,14 @@ set -a; . ./.env; set +a
   echo "!! KIBANA_ENCRYPTION_KEY must be >= 32 characters (got ${#KIBANA_ENCRYPTION_KEY})" >&2
   exit 1
 }
+# Refuse to run with the literal values shipped in .env.example.
+for key in ELASTIC_PASSWORD GRAFANA_ADMIN_PASSWORD; do
+  value=${!key:-}
+  if grep -Fqx "$key=$value" .env.example; then
+    echo "!! $key in .env is still the example placeholder — generate a real value" >&2
+    exit 1
+  fi
+done
 ES_URL="http://127.0.0.1:${ELASTICSEARCH_PORT:-9201}"
 KB_URL="http://127.0.0.1:${KIBANA_PORT:-5602}"
 
