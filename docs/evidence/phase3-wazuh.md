@@ -48,9 +48,13 @@ Kali agent 4.13.0-1 (apt, pinned + held) enrolled with
 group `default`, centralized config applied (`merged.mg` contains the
 `/home/lali/labtest` realtime FIM block).
 
-Windows agent: **not installed yet** — WinRM (`5985`, `5986`) and SMB (`445`)
-are open on `192.168.56.21`; `scripts/windows/install-wazuh-agent.ps1` is ready
-and needs the local Administrator password or a manual run in the VM.
+Windows agent: **awaiting one command in the VM**. WinRM (`5985`, `5986`) and
+SMB (`445`) are open on `192.168.56.21`, but no Windows credential was available
+on Kali. `scripts/windows/serve-bootstrap.sh` renders a one-shot PowerShell
+bootstrap (dedicated `labadmin` account, password from `.env`, WinRM, agent
+4.13.0 pinned, `windows` group, `C:\Users\Public\labtest`, Sysmon report) and
+serves it at `http://192.168.29.129:8000/bootstrap.ps1`. The rendered script
+parses cleanly under `pwsh`.
 
 ## 5. Custom rules (loaded and proven)
 

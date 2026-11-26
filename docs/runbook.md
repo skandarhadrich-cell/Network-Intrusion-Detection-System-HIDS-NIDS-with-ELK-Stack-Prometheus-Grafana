@@ -493,14 +493,35 @@ rule 100101 level 10 | Lab FIM: monitored file changed or created in the labtest
 ### 8.6 Windows agent (FLARE-VM)
 
 WinRM is reachable on the victim (`5985`, `5986` open; `445` open, `22`/`3389`
-closed). Install with `scripts/windows/install-wazuh-agent.ps1` **inside** the
-VM as Administrator (or over WinRM once credentials are provided):
+closed), but no credential was available on Kali. Two paths:
 
-```powershell
-.\install-wazuh-agent.ps1 -Manager 192.168.29.129 -AgentName FLARE-VM
+**A. One command in the VM (used for this lab).** On Kali:
+
+```bash
+./scripts/windows/serve-bootstrap.sh --bg
+# renders /tmp/opencode/wazuh-bootstrap/bootstrap.ps1 from .env
+# (password substituted, file mode 600, served for at most 1 h)
 ```
 
-The MSI is pinned to `wazuh-agent-4.13.0-1.msi` and enrols into the `windows`
-group, so the Sysmon/FIM block is applied automatically. Status at the time of
-writing: **not yet installed** — it needs the local Administrator password or a
-manual run in the VM console.
+In the FLARE-VM, open **PowerShell as Administrator** and run:
+
+```powershell
+iwr http://192.168.29.129:8000/bootstrap.ps1 -UseBasicParsing | iex
+```
+
+The bootstrap creates a dedicated local admin `labadmin` (password from `.env`,
+existing accounts untouched), sets `LocalAccountTokenFilterPolicy=1`, ensures
+WinRM, installs the agent pinned to `wazuh-agent-4.13.0-1.msi`, enrols it into
+the `windows` group, creates `C:\Users\Public\labtest` and reports Sysmon.
+
+**B. Manual MSI.** `scripts/windows/install-wazuh-agent.ps1` does the same
+agent install without creating the management account.
+
+After either path, verify from Kali:
+
+```bash
+sudo docker exec hids-nids-lab-wazuh.manager-1 /var/ossec/bin/agent_control -l
+sudo docker exec hids-nids-lab-wazuh.manager-1 /var/ossec/bin/agent_groups -l -i 002
+```
+
+Status: bootstrap served and awaiting the one command in the VM.
