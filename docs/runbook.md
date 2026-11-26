@@ -774,8 +774,10 @@ Custom Suricata SIDs (definitions in `suricata/rules/local.rules`) went from
 900001 ×5 / 900002 ×1 / 900003 ×1 to **900001 ×7 / 900002 ×2 / 900003 ×2**. The
 same counts appear in `suricata-*` via Filebeat. A scoped tshark capture
 (`docs/evidence/phase7-lab-scan.pcapng`, filter `host .21 or host .20 or host
-.56.2`) contains only the three lab conversations; Suricata's live visibility
-remains limited to Kali-sourced/destined/broadcast traffic.
+.56.2`) contains only the three lab conversations; the saved file was
+sanitised to remove SNMP packets, which expose the community string in
+cleartext (P29). Suricata's live visibility remains limited to
+Kali-sourced/destined/broadcast traffic.
 
 ### 12.3 HIDS results
 

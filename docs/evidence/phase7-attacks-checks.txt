@@ -54,3 +54,9 @@ default via 192.168.29.2 dev eth0 proto dhcp src 192.168.29.129 metric 101
   Policy-based only. FLARE-VM Adapter 1 remains VirtualBox NAT (10.0.2.15,
   gw 10.0.2.2) from Phase 1b; the victim is NOT internet-contained.
   No NAT, routes, adapters, firewall profiles or router config changed here.
+
+## Post-capture sanitisation (P29)
+  The saved pcap was filtered with tshark -Y 'not snmp' before commit because
+  SNMPv2c exposes the community string. Conversation counts above are the
+  original, pre-sanitisation values; the committed pcap has 31 (not 49) frames
+  in the 192.168.29.129 <-> 192.168.29.20 conversation.

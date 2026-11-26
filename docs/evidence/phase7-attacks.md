@@ -49,13 +49,16 @@ alert for the burst is the expected outcome.
 
 ## Packet capture
 
-`docs/evidence/phase7-lab-scan.pcapng` (105 KiB, tshark on `eth0`, capture
-filter restricted to the three lab hosts). IPv4 conversations:
+`docs/evidence/phase7-lab-scan.pcapng` (99 KiB, tshark on `eth0`, capture
+filter restricted to the three lab hosts). SNMP packets were removed from the
+saved capture because SNMPv2c carries the community string in cleartext (P29);
+the raw command output still records the original counts. IPv4 conversations
+in the sanitized capture:
 
 ```
 192.168.56.21  <-> 192.168.29.129   536 frames / 54 kB
 192.168.29.129 <-> 192.168.56.2     269 frames / 15 kB
-192.168.29.129 <-> 192.168.29.20     49 frames / 8.5 kB
+192.168.29.129 <-> 192.168.29.20     31 frames / 2.8 kB
 ```
 
 Only lab IPs are present. Suricata's view remains limited to traffic sourced

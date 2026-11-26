@@ -650,3 +650,23 @@ no router configuration was changed to investigate.
 (including Phase 8 QoS) targets `192.168.29.20`. R2/R3 are managed via their
 loopbacks. Do not claim the loopback is unusable in general — only that SSH
 and SNMP to it did not answer in this lab.
+
+---
+
+## P29 — Phase 7 pcap contained the SNMP community
+
+**Symptom** — the final secret scan of tracked files matched the live
+`SNMP_COMMUNITY` value inside `docs/evidence/phase7-lab-scan.pcapng`. The
+capture filter included R1 `192.168.29.20`, so periodic SNMPv2c polling was
+recorded; SNMPv2c communities travel in cleartext.
+
+**Fix** — removed the original pcap from all commits with
+`git filter-branch --index-filter 'git rm --cached --ignore-unmatch …'`,
+expired reflogs and pruned objects. Rebuilt the evidence file from the local
+copy with `tshark -Y 'not snmp'` and committed that sanitised version. All
+other tracked pcaps were checked and are clean. The raw text evidence notes
+that its conversation counts predate sanitisation.
+
+**Prevention** — the secret scan now includes `COMMUNITY` in the key names it
+checks, and future captures must use a filter that excludes SNMP or be
+sanitised before being added to the repository.
