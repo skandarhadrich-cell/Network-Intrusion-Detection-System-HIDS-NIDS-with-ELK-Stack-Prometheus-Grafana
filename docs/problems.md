@@ -354,3 +354,24 @@ watched directory was created or replaced while the first scan was still
 running, leaving the watch on a stale inode. If realtime FIM looks dead after a
 fresh enrolment, restart the agent and re-check the watch before debugging
 rules.
+
+---
+
+## P17 — Wazuh's published UDP/514 silently stole the routers' syslog
+
+**Symptom** — after the first `docker compose up`, `ss -ulnp | grep :514` showed
+two listeners: `docker-proxy` on `192.168.29.129:514` and `rsyslogd` on
+`0.0.0.0:514`. Linux prefers the most specific address, so every router syslog
+packet (R1/R2/R3 send to `192.168.29.129`) went to the Wazuh container instead
+of `/var/log/lab/routers.log`.
+
+**Why it was doubly wrong** — the manager's `<remote>` block only defines the
+secure agent connection on 1514; nothing inside the container listens on
+syslog/514. The published port forwarded packets into a closed socket and
+starved the Phase 2 pipeline.
+
+**Fix** — remove the `514:514/udp` publish from `docker-compose.yml`. rsyslog
+keeps 514 exclusively. Router logs reach ELK through Filebeat in Phase 5, not
+through Wazuh.
+
+**Check** — `sudo ss -ulnp | grep :514` must show **only** `rsyslogd`.

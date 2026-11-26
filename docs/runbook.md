@@ -392,7 +392,7 @@ Three containers from the official 4.13.0 single-node layout:
 
 | Container | Image | Published on |
 |---|---|---|
-| `wazuh.manager` | `wazuh/wazuh-manager:4.13.0` | `192.168.29.129:1514` (agent), `:1515` (enrolment), `:514/udp` (syslog), `:55000` (API) |
+| `wazuh.manager` | `wazuh/wazuh-manager:4.13.0` | `192.168.29.129:1514` (agent), `:1515` (enrolment), `:55000` (API) |
 | `wazuh.indexer` | `wazuh/wazuh-indexer:4.13.0` | `192.168.29.129:9200`, plus `127.0.0.1:9200` |
 | `wazuh.dashboard` | `wazuh/wazuh-dashboard:4.13.0` | `192.168.29.129:443`, plus `127.0.0.1:443` |
 
