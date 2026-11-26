@@ -1,0 +1,56 @@
+global:
+  scrape_interval: 15s
+  scrape_timeout: 10s
+  evaluation_interval: 15s
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: node
+    static_configs:
+      - targets: ["node-exporter:9100"]
+        labels:
+          host: kali
+
+  # Router SNMP via snmp_exporter. Targets are lab IPs only:
+  # R1 uses its LAN address (its loopback answers ping but not SNMP);
+  # R2/R3 use their OSPF loopbacks.
+  - job_name: snmp
+    metrics_path: /snmp
+    params:
+      module: [if_mib]
+      auth: [lab_v2]
+    static_configs:
+      - targets: ["192.168.29.20", "2.2.2.2", "3.3.3.3"]
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: snmp-exporter:9116
+
+  # TCP availability of lab services — no credentials needed.
+  - job_name: blackbox-tcp
+    metrics_path: /probe
+    params:
+      module: [tcp_connect]
+    static_configs:
+      - targets:
+          - "192.168.29.129:443"    # Wazuh dashboard
+          - "192.168.29.129:9200"   # Wazuh indexer
+          - "192.168.29.129:9201"   # Elasticsearch
+          - "192.168.29.129:55000"  # Wazuh API
+          - "192.168.29.129:5602"   # Kibana
+          - "192.168.29.129:9090"   # Prometheus
+          - "192.168.29.129:3000"   # Grafana
+          - "192.168.29.20:22"      # R1 SSH
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115

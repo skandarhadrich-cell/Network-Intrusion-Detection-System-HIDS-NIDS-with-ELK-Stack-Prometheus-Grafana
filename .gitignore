@@ -19,6 +19,9 @@ wazuh/config/wazuh_dashboard/wazuh.yml
 # ELK: rendered Filebeat config contains the Elasticsearch password
 elk/config/filebeat.yml
 
+# Monitoring: rendered SNMP community
+monitoring/config/snmp.yml
+
 # Runtime data / volumes
 data/
 */data/

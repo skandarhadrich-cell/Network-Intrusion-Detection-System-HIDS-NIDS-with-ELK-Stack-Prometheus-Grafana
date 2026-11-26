@@ -581,3 +581,71 @@ Verification: new password → HTTP 200, old password → HTTP 401.
 `scripts/elk-init.sh` now refuses to run if either value still matches
 `.env.example`, so this cannot recur silently. Grafana's rotated password is
 ready for Phase 6.
+
+---
+
+## P25 — Prometheus 3 rejects `--retention.time`
+
+**Symptom** — `prometheus` restart loop:
+`Error parsing command line arguments: unknown long flag '--retention.time'`.
+
+**Cause** — Prometheus 3.16.0 uses the older namespaced flag again.
+
+**Fix** — use `--storage.tsdb.retention.time=7d` in
+`docker-compose.monitoring.yml` (confirmed with `prometheus --help`).
+
+---
+
+## P26 — snmp_exporter 0.31 requires an `auths:` block
+
+**Symptom** — restart loop:
+`field auth not found in type config.plain`, with a link to the
+"auth-split migration" doc.
+
+**Cause** — since 0.23 the authentication settings are a top-level `auths:`
+mapping, not a per-module `auth:` key.
+
+**Fix** — `monitoring/snmp/snmp.yml.tpl` now has:
+
+```yaml
+auths:
+  lab_v2:
+    community: <rendered from .env>
+    version: 2
+modules:
+  if_mib:
+    walk: [...]
+    metrics: [...]
+```
+
+and the Prometheus scrape job passes both `module: [if_mib]` and
+`auth: [lab_v2]`.
+
+---
+
+## P27 — blackbox_exporter 0.29 rejects `tcp.connect_timeout`
+
+**Symptom** — restart loop:
+`field connect_timeout not found in type config.plain`.
+
+**Cause** — the nested `tcp:` options were removed; the prober-level `timeout`
+is sufficient.
+
+**Fix** — `monitoring/blackbox/blackbox.yml` now contains only
+`prober: tcp` and `timeout: 5s`.
+
+---
+
+## P28 — R1 loopback answers ICMP but not SNMP
+
+**Observation** — from Kali, `ping -c2 1.1.1.1` succeeds, but
+`snmpget -v2c -c $SNMP_COMMUNITY 1.1.1.1 1.3.6.1.2.1.1.1.0` times out.
+The same query to R1's `192.168.29.20`, and to R2/R3 loopbacks
+(`2.2.2.2`, `3.3.3.3`), returns the IOS sysDescr.
+
+**Cause** — not confirmed. It may be an ACL/source-interface detail on R1;
+no router configuration was changed to investigate.
+
+**Mitigation** — the Prometheus `snmp` job scrapes R1 at `192.168.29.20`
+instead. Do not claim the loopback is unusable in general — only that SNMP
+to it did not answer in this lab.

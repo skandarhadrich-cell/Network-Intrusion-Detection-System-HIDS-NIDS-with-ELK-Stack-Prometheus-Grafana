@@ -133,6 +133,20 @@ else
   warn "tshark missing"
 fi
 
+echo "== Monitoring (Phase 6) =="
+MON_COMPOSE="$REPO/docker-compose.monitoring.yml"
+mon_running=$($DC -f "$MON_COMPOSE" ps --status running --services 2>/dev/null | sort | tr '\n' ' ')
+if [ "$mon_running" = "blackbox-exporter grafana node-exporter prometheus snmp-exporter " ]; then
+  ok "prometheus + grafana + 3 exporters running"
+else
+  warn "monitoring containers running: ${mon_running:-none} (expected all five)"
+fi
+tgt=$(curl -sf --max-time 5 http://127.0.0.1:9090/api/v1/targets 2>/dev/null |
+  python3 -c 'import sys,json; print(sum(1 for t in json.load(sys.stdin)["data"]["activeTargets"] if t["health"]=="up"))' 2>/dev/null)
+[ -n "$tgt" ] && [ "$tgt" -ge 13 ] && ok "Prometheus targets up: $tgt/13" || warn "Prometheus targets up: ${tgt:-unreachable} (expected 13)"
+gcode=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:3000/api/health 2>/dev/null)
+[ "$gcode" = "200" ] && ok "Grafana API HTTP 200" || warn "Grafana API HTTP ${gcode:-000}"
+
 echo "== Disk / RAM =="
 df -h / | awk 'NR==2{printf "  disk: %s used of %s (%s)\n",$3,$2,$5}'
 free -h | awk '/^Mem:/{printf "  ram : %s used of %s, %s available\n",$3,$2,$7}'

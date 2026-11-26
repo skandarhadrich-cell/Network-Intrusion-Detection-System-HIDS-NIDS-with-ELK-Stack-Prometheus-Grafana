@@ -700,3 +700,53 @@ value now returns HTTP 401 and `elk-init.sh` refuses placeholders.
 
 Raw evidence: `docs/evidence/phase5-elk-checks.txt`,
 `docs/evidence/phase5-elk.md`.
+
+## 11. Phase 6 — Prometheus + Grafana (2026-11-26, verified)
+
+### 11.1 Design
+
+`docker-compose.monitoring.yml` is a third, separate compose project
+(`hids-nids-monitoring`). Only Prometheus `9090` and Grafana `3000` are
+published, on `192.168.29.129` and `127.0.0.1`. The three exporters stay on the
+internal network.
+
+| Job | Targets | Purpose |
+|---|---|---|
+| `prometheus` | self | scrape health |
+| `node` | `node-exporter:9100` | Kali CPU/RAM/disk (host mounts) |
+| `snmp` | R1 `192.168.29.20`, R2 `2.2.2.2`, R3 `3.3.3.3` | interface counters/status |
+| `blackbox-tcp` | 8 lab service ports | TCP availability, no credentials |
+
+SNMP community is rendered from `.env` into git-ignored
+`monitoring/config/snmp.yml` by `scripts/monitoring-init.sh`. SNMPv2c is
+already ACL-restricted to `192.168.29.129` (ACL 30, Phase 2).
+
+### 11.2 Bring-up
+
+```bash
+./scripts/monitoring-init.sh
+docker compose -f docker-compose.monitoring.yml up -d
+```
+
+Grafana provisions the Prometheus datasource and the 6-panel
+`enit-lab-overview` dashboard from `monitoring/grafana/`. Admin credentials
+come from `.env` (P24 rotated them away from the template defaults).
+
+### 11.3 Verified result
+
+Prometheus reports **13/13 targets up**: 8 TCP probes (Wazuh 443/9200/55000,
+ES 9201, Kibana 5602, Prometheus 9090, Grafana 3000, R1 SSH 22), 3 SNMP
+routers, node-exporter and Prometheus self. All `probe_success = 1`.
+SNMP returns 17 interface series; Grafana health API is 200 and the dashboard
+has 6 panels. Memory: Prometheus 35 MiB, Grafana 275 MiB, exporters <30 MiB
+each; ~4.2 GiB still available.
+
+R1's loopback `1.1.1.1` answers ping but not SNMP, so R1 is scraped at
+`192.168.29.20` (P28 — cause not confirmed). These SNMP counters are aggregate;
+OSPF/QoS evidence remains a GNS3 link-capture task.
+
+Version-specific config fixes are recorded as P25 (Prometheus 3 retention
+flag), P26 (snmp_exporter auth split), P27 (blackbox v0.29 TCP block).
+
+Raw evidence: `docs/evidence/phase6-monitoring-checks.txt`,
+`docs/evidence/phase6-monitoring.md`.

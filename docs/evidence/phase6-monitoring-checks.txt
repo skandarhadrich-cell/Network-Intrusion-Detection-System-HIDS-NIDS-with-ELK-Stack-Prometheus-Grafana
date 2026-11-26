@@ -1,0 +1,71 @@
+# Phase 6 — Prometheus + Grafana evidence
+# captured: 2026-11-26T21:25:17Z (UTC)
+
+## compose services
+SERVICE             IMAGE                            STATUS
+blackbox-exporter   prom/blackbox-exporter:v0.29.1   Up 46 seconds
+grafana             grafana/grafana:13.2.7           Up About a minute
+node-exporter       prom/node-exporter:v1.13.1       Up About a minute
+prometheus          prom/prometheus:v3.16.0          Up 46 seconds
+snmp-exporter       prom/snmp-exporter:v0.31.0       Up 46 seconds
+
+## host port bindings (lab IP + loopback only)
+127.0.0.1:3000
+127.0.0.1:9090
+192.168.29.129:3000
+192.168.29.129:9090
+
+## Prometheus targets
+blackbox-tcp   192.168.29.129:5602          up
+blackbox-tcp   192.168.29.129:9090          up
+blackbox-tcp   192.168.29.129:3000          up
+blackbox-tcp   192.168.29.20:22             up
+blackbox-tcp   192.168.29.129:443           up
+blackbox-tcp   192.168.29.129:9200          up
+blackbox-tcp   192.168.29.129:9201          up
+blackbox-tcp   192.168.29.129:55000         up
+node           node-exporter:9100           up
+prometheus     localhost:9090               up
+snmp           192.168.29.20                up
+snmp           2.2.2.2                      up
+snmp           3.3.3.3                      up
+TOTAL UP: 13 / 13
+
+## SNMP series
+up{job="snmp"}       3 series
+ifInOctets           17 series
+ifDescr              17 series
+   192.168.29.20 if1 FastEthernet0/0
+   192.168.29.20 if2 FastEthernet0/1
+   192.168.29.20 if3 FastEthernet1/0
+   192.168.29.20 if4 FastEthernet2/0
+   192.168.29.20 if7 Loopback0
+   192.168.29.20 if6 Null0
+
+## TCP probes
+   192.168.29.129:5602 1
+   192.168.29.129:9200 1
+   192.168.29.20:22 1
+   192.168.29.129:9090 1
+   192.168.29.129:3000 1
+   192.168.29.129:55000 1
+   192.168.29.129:9201 1
+   192.168.29.129:443 1
+
+## Grafana
+health API: HTTP 200
+dashboard: enit-lab-overview panels: 6
+datasources: [('Prometheus', 'http://prometheus:9090')]
+
+## memory
+hids-nids-monitoring-blackbox-exporter-1	11.81MiB / 11.37GiB
+hids-nids-monitoring-grafana-1	274.6MiB / 11.37GiB
+hids-nids-monitoring-node-exporter-1	28.08MiB / 11.37GiB
+hids-nids-monitoring-prometheus-1	35.07MiB / 11.37GiB
+hids-nids-monitoring-snmp-exporter-1	9.418MiB / 11.37GiB
+               total        used        free      shared  buff/cache   available
+Mem:            11Gi       7.1Gi       251Mi        32Mi       4.3Gi       4.2Gi
+
+## secret hygiene
+rendered snmp.yml mode: 600
+git-ignored: monitoring/config/snmp.yml

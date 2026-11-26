@@ -1,0 +1,82 @@
+# Phase 6 — Prometheus + Grafana monitoring (separate compose project).
+#
+#   ./scripts/monitoring-init.sh          # render SNMP community into snmp.yml
+#   docker compose -f docker-compose.monitoring.yml up -d
+#
+# Only Prometheus (9090) and Grafana (3000) are published, on the lab IP and
+# loopback. Exporters stay on the internal compose network.
+name: hids-nids-monitoring
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.16.0
+    hostname: prometheus
+    restart: always
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.enable-lifecycle
+      - --storage.tsdb.retention.time=7d
+    ports:
+      - "192.168.29.129:${PROMETHEUS_PORT:-9090}:9090"
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+    volumes:
+      - ./monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    depends_on:
+      - node-exporter
+      - snmp-exporter
+      - blackbox-exporter
+
+  grafana:
+    image: grafana/grafana:13.2.7
+    hostname: grafana
+    restart: always
+    environment:
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:?set in .env}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?set in .env}
+      - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_SERVER_ROOT_URL=http://192.168.29.129:${GRAFANA_PORT:-3000}
+    ports:
+      - "192.168.29.129:${GRAFANA_PORT:-3000}:3000"
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./monitoring/grafana/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./monitoring/grafana/dashboards/provider.yml:/etc/grafana/provisioning/dashboards/provider.yml:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+
+  node-exporter:
+    image: prom/node-exporter:v1.13.1
+    hostname: node-exporter
+    restart: always
+    command:
+      - --path.procfs=/host/proc
+      - --path.sysfs=/host/sys
+      - --path.rootfs=/host/root
+      - --collector.filesystem.mount-points-exclude=^/(dev|proc|sys|var/lib/docker/.+|host)($$|/)
+    volumes:
+      - /proc:/host/proc:ro
+      - /sys:/host/sys:ro
+      - /:/host/root:ro
+
+  snmp-exporter:
+    image: prom/snmp-exporter:v0.31.0
+    hostname: snmp-exporter
+    restart: always
+    command: ["--config.file=/etc/snmp_exporter/snmp.yml"]
+    volumes:
+      - ./monitoring/config/snmp.yml:/etc/snmp_exporter/snmp.yml:ro
+
+  blackbox-exporter:
+    image: prom/blackbox-exporter:v0.29.1
+    hostname: blackbox-exporter
+    restart: always
+    volumes:
+      - ./monitoring/blackbox/blackbox.yml:/etc/blackbox_exporter/config.yml:ro
+
+volumes:
+  prometheus-data:
+  grafana-data:
