@@ -636,16 +636,17 @@ is sufficient.
 
 ---
 
-## P28 — R1 loopback answers ICMP but not SNMP
+## P28 — R1 loopback answers ICMP but not SSH/SNMP
 
 **Observation** — from Kali, `ping -c2 1.1.1.1` succeeds, but
-`snmpget -v2c -c $SNMP_COMMUNITY 1.1.1.1 1.3.6.1.2.1.1.1.0` times out.
-The same query to R1's `192.168.29.20`, and to R2/R3 loopbacks
-(`2.2.2.2`, `3.3.3.3`), returns the IOS sysDescr.
+`snmpget -v2c -c $SNMP_COMMUNITY 1.1.1.1 1.3.6.1.2.1.1.1.0` times out and
+`ios_cli.py --ssh` to `1.1.1.1` also times out. The same queries to R1's
+`192.168.29.20`, and to R2/R3 loopbacks (`2.2.2.2`, `3.3.3.3`), work.
 
 **Cause** — not confirmed. It may be an ACL/source-interface detail on R1;
 no router configuration was changed to investigate.
 
-**Mitigation** — the Prometheus `snmp` job scrapes R1 at `192.168.29.20`
-instead. Do not claim the loopback is unusable in general — only that SNMP
-to it did not answer in this lab.
+**Mitigation** — Prometheus scrapes R1 at `192.168.29.20`, and all IOS CLI work
+(including Phase 8 QoS) targets `192.168.29.20`. R2/R3 are managed via their
+loopbacks. Do not claim the loopback is unusable in general — only that SSH
+and SNMP to it did not answer in this lab.

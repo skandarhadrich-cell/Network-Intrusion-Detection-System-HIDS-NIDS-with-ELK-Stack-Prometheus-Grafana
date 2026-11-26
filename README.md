@@ -63,7 +63,7 @@ docs/                  # runbook, problems, ip-plan, brief, evidence
 | 5. ELK pipeline | ✅ ES/Kibana 8.19.0 + Filebeat (no Logstash); both indices populated |
 | 6. Prometheus + Grafana | ✅ 13/13 targets up, Grafana dashboard provisioned |
 | 7. Attacks | ✅ lab-only recon + brute-force/FIM/discovery; Suricata + Wazuh + ES alerts verified |
-| 8. QoS | ⏳ |
+| 8. QoS | ⏳ policy applied on R1/R2/R3, CLI + Kali wire evidence verified; GNS3 link capture pending |
 | 9. Alerting + demo | ⏳ |
 | 10. Documentation | ⏳ |
 

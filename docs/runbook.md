@@ -795,3 +795,35 @@ stated in the final report.
 
 Raw evidence: `docs/evidence/phase7-attacks-checks.txt`,
 `docs/evidence/phase7-attacks.md`, `docs/evidence/phase7-lab-scan.pcapng`.
+
+## 13. Phase 8 — QoS (2026-11-26, CLI-verified)
+
+### 13.1 Policy
+
+QoS-only changes on all three routers: named ACL `ACL-LAB-ICMP`, class-map
+`CM-LAB-ICMP`, input policy `PM-LAB-MARK-IN` (`set dscp ef`), output policy
+`PM-LAB-QUEUE-OUT` (`priority percent 10` + `fair-queue` for class-default).
+Applied with `scripts/ios/qos-R{1,2,3}.cmd`; pre-change running configs are
+saved outside the repo in `~/lab-backups/*-pre-qos.cfg` (mode 600). Rollback
+scripts: `scripts/ios/qos-rollback-R{1,2,3}.cmd`. The proposed ACL 121 was
+**not** applied.
+
+### 13.2 Verified result
+
+OSPF stays 6/6 FULL. R1 `Fa0/0` marked 462 packets EF and its priority class
+sent 466 packets with queue depth 0 and `b/w exceed drops: 0`; R2 marked 465
+packets EF. A Kali-side tshark capture shows ICMP replies from R2 loopback
+carrying DSCP 46 while Kali's requests are still DSCP 0. Traffic tests: 0%
+loss for baseline, transient 30 ms `tc netem` impairment, restored state and a
+300-packet load; under load jitter (mdev) was 2.3 ms with 0 priority drops.
+The netem qdisc was removed immediately; `fq_codel` is restored.
+
+### 13.3 Outstanding GNS3 evidence
+
+Packet-level proof on the **router-to-router links** (DSCP 46 on R1↔R2,
+optional OSPF convergence timing from a link pause) must be captured on the
+Windows GNS3 host — it is not reachable from Kali. Exact steps are in
+`docs/evidence/phase8-qos.md`. Do not substitute Suricata's live capture.
+
+Raw evidence: `docs/evidence/phase8-qos-checks.txt`,
+`docs/evidence/phase8-qos.md`.

@@ -1,0 +1,122 @@
+# Phase 8 — QoS evidence
+# captured: 2026-11-26T21:41:31Z (UTC)
+
+## Applied policy (all 3 routers)
+  ACL ACL-LAB-ICMP: permit icmp any any
+  class-map CM-LAB-ICMP -> ACL-LAB-ICMP
+  policy-map PM-LAB-MARK-IN: set dscp ef
+  policy-map PM-LAB-QUEUE-OUT: priority percent 10 / class-default fair-queue
+  input mark: R1 Fa1/0,Fa0/0,Fa0/1; R2 Fa0/0,Fa0/1; R3 Fa0/0,Fa0/1
+  output queue: R1 Fa0/0,Fa0/1; R2 Fa0/0,Fa0/1; R3 Fa0/0,Fa0/1
+  scripts/ios/qos-R{1,2,3}.cmd; pre-QoS snapshots in ~/lab-backups (mode 600)
+
+## OSPF neighbours after QoS (6/6 FULL)
+  R1: 3.3.3.3           1   FULL/DR         00:00:36    10.0.0.9        FastEthernet0/1
+  R1: 2.2.2.2           1   FULL/DR         00:00:36    10.0.0.2        FastEthernet0/0
+  R2: 3.3.3.3           1   FULL/DR         00:00:27    10.0.0.6        FastEthernet0/1
+  R2: 1.1.1.1           1   FULL/BDR        00:00:39    10.0.0.1        FastEthernet0/0
+  R3: 1.1.1.1           1   FULL/BDR        00:00:33    10.0.0.10       FastEthernet0/1
+  R3: 2.2.2.2           1   FULL/BDR        00:00:38    10.0.0.5        FastEthernet0/0
+
+## R1 policy counters (input mark + output LLQ)
+    Service-policy input: PM-LAB-MARK-IN
+      Class-map: CM-LAB-ICMP (match-any)  
+        462 packets, 45276 bytes
+        5 minute offered rate 0000 bps, drop rate 0000 bps
+          462 packets, 45276 bytes
+          dscp ef
+            Packets marked 462
+      Class-map: class-default (match-any)  
+        1205 packets, 178559 bytes
+        5 minute offered rate 3000 bps, drop rate 0000 bps
+    Service-policy output: PM-LAB-QUEUE-OUT
+      queue stats for all priority classes:
+        Queueing
+        (queue depth/total drops/no-buffer drops) 0/0/0
+        (pkts output/bytes output) 466/46104
+      Class-map: CM-LAB-ICMP (match-any)  
+        466 packets, 46104 bytes
+        5 minute offered rate 0000 bps, drop rate 0000 bps
+          466 packets, 46104 bytes
+      Class-map: class-default (match-any)  
+        863 packets, 64050 bytes
+        5 minute offered rate 0000 bps, drop rate 0000 bps
+        Queueing
+        (queue depth/total drops/no-buffer drops/flowdrops) 0/0/0/0
+        (pkts output/bytes output) 863/64586
+  R1#show policy-map interface FastEthernet0/1
+    Service-policy input: PM-LAB-MARK-IN
+      Class-map: CM-LAB-ICMP (match-any)  
+        40 packets, 3920 bytes
+        5 minute offered rate 0000 bps, drop rate 0000 bps
+          40 packets, 3920 bytes
+          dscp ef
+            Packets marked 40
+      Class-map: class-default (match-any)  
+        1205 packets, 178534 bytes
+        5 minute offered rate 5000 bps, drop rate 0000 bps
+    Service-policy output: PM-LAB-QUEUE-OUT
+      queue stats for all priority classes:
+        Queueing
+        (queue depth/total drops/no-buffer drops) 0/0/0
+        (pkts output/bytes output) 44/4748
+      Class-map: CM-LAB-ICMP (match-any)  
+        44 packets, 4748 bytes
+        5 minute offered rate 0000 bps, drop rate 0000 bps
+          44 packets, 4748 bytes
+
+## R2 policy counters (excerpt)
+    Service-policy input: PM-LAB-MARK-IN
+            Packets marked 465
+    Service-policy output: PM-LAB-QUEUE-OUT
+        (queue depth/total drops/no-buffer drops) 0/0/0
+        Priority: 10% (10000 kbps), burst bytes 250000, b/w exceed drops: 0
+        (queue depth/total drops/no-buffer drops/flowdrops) 0/0/0/0
+    Service-policy input: PM-LAB-MARK-IN
+            Packets marked 0
+    Service-policy output: PM-LAB-QUEUE-OUT
+        (queue depth/total drops/no-buffer drops) 0/0/0
+        Priority: 10% (10000 kbps), burst bytes 250000, b/w exceed drops: 0
+        (queue depth/total drops/no-buffer drops/flowdrops) 0/0/0/0
+  3.3.3.3           1   FULL/DR         00:00:27    10.0.0.6        FastEthernet0/1
+  1.1.1.1           1   FULL/BDR        00:00:37    10.0.0.1        FastEthernet0/0
+
+## R3 policy counters (excerpt)
+    Service-policy input: PM-LAB-MARK-IN
+            Packets marked 0
+    Service-policy output: PM-LAB-QUEUE-OUT
+        (queue depth/total drops/no-buffer drops) 0/0/0
+        Priority: 10% (10000 kbps), burst bytes 250000, b/w exceed drops: 0
+        (queue depth/total drops/no-buffer drops/flowdrops) 0/0/0/0
+    Service-policy input: PM-LAB-MARK-IN
+            Packets marked 43
+    Service-policy output: PM-LAB-QUEUE-OUT
+        (queue depth/total drops/no-buffer drops) 0/0/0
+        Priority: 10% (10000 kbps), burst bytes 250000, b/w exceed drops: 0
+        (queue depth/total drops/no-buffer drops/flowdrops) 0/0/0/0
+  1.1.1.1           1   FULL/BDR        00:00:29    10.0.0.10       FastEthernet0/1
+  2.2.2.2           1   FULL/BDR        00:00:38    10.0.0.5        FastEthernet0/0
+
+## DSCP on the wire (tshark on Kali eth0, ICMP to R2 loopback)
+  12 x 2.2.2.2 -> 192.168.29.129 : DSCP 46 (EF, marked by R2 ingress policy)
+  12 x 192.168.29.129 -> 2.2.2.2 : DSCP 0 (before R1 ingress marking)
+  (R1->R2 link marking needs a GNS3 capture on the Windows host — see phase8-qos.md)
+
+## Delay/jitter/loss measurements
+  baseline ping 30 x 2.2.2.2:   min/avg/max/mdev = 16.560/27.720/40.057/4.526 ms, 0% loss
+  tc netem delay 30ms (egress): min/avg/max/mdev = 41.998/56.154/63.021/4.382 ms, 0% loss
+  restored fq_codel:            min/avg/max/mdev = 13.183/21.849/31.162/5.442 ms, 0% loss
+  load 300 ICMP @5ms:           min/avg/max/mdev = 20.185/30.738/41.834/2.337 ms, 0% loss
+  R1 priority queue after load: 465 packets out, 0 drops, queue depth 0
+  qdisc after test: qdisc fq_codel 8002: root refcnt 2 limit 10240p flows 1024 quantum 1514 target 5ms interval 100ms memory_limit 32Mb ecn drop_batch 64 
+
+## Network unchanged
+eth0             UP             192.168.29.129/24 fe80::20c:29ff:fe77:1465/64 
+default via 192.168.29.2 dev eth0 proto dhcp src 192.168.29.129 metric 101 
+  10.0.0.0/24 via 192.168.29.20 dev eth0 
+  192.168.56.0/24 via 192.168.29.20 dev eth0 
+
+## Scope statement
+  No ACL 121 applied. No NAT, routing, addressing, adapter or firewall changes.
+  Packet-level router-to-router evidence (DSCP on R1<->R2, OSPF convergence)
+  requires GNS3 link captures on the Windows host; not available from Kali.
