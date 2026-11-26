@@ -1,0 +1,49 @@
+# Phase 4 — Suricata evidence
+# captured: 2026-11-26T03:34:22Z (UTC)
+
+## version + service
+This is Suricata version 8.0.8 RELEASE
+service: active / enabled
+
+## deployed config (from suricata --dump-config)
+   vars.address-groups.HOME_NET = [192.168.29.0/24,192.168.56.0/24,10.0.0.0/24,1.1.1.1/32,2.2.2.2/32,3.3.3.3/32]
+   vars.address-groups.EXTERNAL_NET = any
+   af-packet.0.interface = eth0
+
+## promiscuity (kernel)
+   promiscuity 8
+
+## addresses / routes unchanged
+eth0             UP             192.168.29.129/24 fe80::20c:29ff:fe77:1465/64 
+default via 192.168.29.2 dev eth0 proto dhcp src 192.168.29.129 metric 101 
+
+## memory (via pidfile)
+    PID   RSS     ELAPSED COMMAND
+ 470503 488296      01:14 /usr/bin/suricata -D --af-packet -c /etc/suricata/suricata.yaml --pidfile /run/suricata/suricata.pid
+
+## rule counts (latest startup)
+[470503 - Suricata-Main] 2026-11-26 04:33:17 Info: detect: 2 rule files processed. 53607 rules successfully loaded, 0 rules failed, 0 rules skipped
+   ET rule file: 53603 alert lines; local: 3 alert lines
+
+## eve.json + alert summary
+-rw-r--r-- 1 root root 88K Nov 26 04:34 /var/log/suricata/eve.json
+-rw-r--r-- 1 root root 41K Nov 26 04:34 /var/log/suricata/stats.log
+total alerts: 23
+  2100366 x12  GPL ICMP PING *NIX
+  900001 x5  LAB NIDS TCP SYN sweep (20/10s)
+  2200121 x1  SURICATA Ethertype unknown
+  900003 x1  LAB NIDS ICMP echo sweep (10/10s)
+  2010937 x1  ET SCAN Suspicious inbound to mySQL port 3306
+  2010939 x1  ET SCAN Suspicious inbound to PostgreSQL port 5432
+  2010935 x1  ET SCAN Suspicious inbound to MSSQL port 1433
+  900002 x1  LAB NIDS TCP XMAS scan flags
+
+## custom rule alerts (lab-only traffic)
+  900001 x5 | 2026-11-26T04:33:35.826457+0100 | LAB NIDS TCP SYN sweep (20/10s) | 192.168.29.129 -> 192.168.56.21
+  900002 x1 | 2026-11-26T04:33:36.070234+0100 | LAB NIDS TCP XMAS scan flags | 192.168.29.129 -> 192.168.56.21
+  900003 x1 | 2026-11-26T04:33:35.260207+0100 | LAB NIDS ICMP echo sweep (10/10s) | 192.168.29.129 -> 192.168.29.20
+
+## visibility note
+   promiscuous mode is active, but this VM is on a vNIC: Suricata sees only
+   Kali-sourced, Kali-destined and broadcast traffic. Router-to-router
+   traffic (OSPF/QoS) must be evidenced from GNS3 link captures.

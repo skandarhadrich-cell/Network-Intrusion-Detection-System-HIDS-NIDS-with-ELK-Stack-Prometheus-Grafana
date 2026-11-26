@@ -76,7 +76,26 @@ for target in "$R1" "$R1_HOSTONLY" "$WIN"; do
   if ping -c1 -W1 "$target" >/dev/null 2>&1; then ok "$target reachable"; else warn "$target unreachable (topology up? VM powered on?)"; fi
 done
 
-echo "== Promiscuous capability =="
+echo "== Suricata (Phase 4) =="
+if systemctl is-active --quiet suricata 2>/dev/null; then
+  ok "suricata active ($(suricata -V 2>/dev/null | awk '{print $3}'))"
+else
+  warn "suricata not running"
+fi
+if [ -r /etc/suricata/suricata.yaml ] && grep -q '/etc/suricata/rules/local.rules' /etc/suricata/suricata.yaml 2>/dev/null; then
+  ok "lab config + local.rules deployed"
+else
+  warn "lab config not deployed — run scripts/suricata-deploy.sh"
+fi
+if sudo -n test -s /var/log/suricata/eve.json 2>/dev/null || test -s /var/log/suricata/eve.json 2>/dev/null; then
+  ok "EVE JSON present"
+else
+  warn "eve.json missing/empty"
+fi
+promisc=$(ip -d link show "$IFACE" 2>/dev/null | grep -oE 'promiscuity [0-9]+' | awk '{print $2}')
+[ "${promisc:-0}" -gt 0 ] && ok "promiscuity=$promisc on $IFACE" || warn "no promiscuity on $IFACE"
+
+echo "== Promiscuous capability (tshark) =="
 if command -v tshark >/dev/null; then
   ok "tshark $(tshark --version 2>/dev/null | head -1 | awk '{print $3}')"
 else

@@ -452,3 +452,31 @@ docker exec -it hids-nids-lab-wazuh.manager-1 \
 
 The MSI property `WAZUH_AGENT_GROUP=windows` writes the correct block on a clean
 install; it does nothing when an old `ossec.conf` is preserved (see P18).
+
+---
+
+## P20 — Suricata 8 rejects `itype:echo-request` (and `ps -C suricata` is empty)
+
+**Symptom** — the first `suricata -T` failed while loading the lab rules:
+
+```
+E: detect: error parsing signature "alert icmp any any -> $HOME_NET any
+   (msg:\"LAB NIDS ICMP echo sweep (10/10s)\"; itype:echo-request; ...)"
+   from file /etc/suricata/rules/local.rules at line 20
+E: suricata: Loading signatures failed.
+... 1 rules failed
+```
+
+**Cause** — Suricata 8 requires a numeric ICMP type, not the Snort-style
+`echo-request` keyword.
+
+**Fix** — use `itype:8`. The next validation and all later startups show
+`53607 rules successfully loaded, 0 rules failed, 0 rules skipped`.
+
+**Unrelated quirk noticed while capturing memory evidence** — `ps -C suricata`
+prints only the header because Suricata renames its main thread to
+`Suricata-Main`. Query the pidfile instead:
+
+```bash
+ps -o pid,rss,etime,args -p "$(cat /run/suricata/suricata.pid)"
+```

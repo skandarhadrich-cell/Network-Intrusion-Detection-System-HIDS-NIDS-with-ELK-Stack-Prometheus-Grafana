@@ -559,3 +559,72 @@ The one-shot HTTP bootstrap server was stopped and the rendered script (which
 contained the password) deleted; it can be regenerated at any time.
 
 Raw evidence: `docs/evidence/phase3-wazuh-windows.txt`.
+
+## 9. Phase 4 — Suricata NIDS on Kali (2026-11-26, verified)
+
+### 9.1 Install and rule feed
+
+```bash
+sudo apt-get install -y suricata suricata-update     # 1:8.0.8-1 / 1.3.8
+sudo suricata-update                                  # ET Open via Kali's NAT
+```
+
+This uses Kali's existing internet path only to download signatures. It does
+not alter the topology, IP plan, default route or any firewall rule.
+
+### 9.2 Lab configuration (idempotent)
+
+`scripts/suricata-deploy.sh` backs up `/etc/suricata/suricata.yaml` to
+`.labbak` and applies, on every run:
+
+- `HOME_NET = [192.168.29.0/24, 192.168.56.0/24, 10.0.0.0/24, 1.1.1.1/32,
+  2.2.2.2/32, 3.3.3.3/32]` — lab segments and the three router loopbacks.
+- `EXTERNAL_NET = any` — otherwise Kali-sourced traffic (Kali is inside
+  `HOME_NET`) would not match `-> $HOME_NET` rules.
+- `af-packet` on `eth0` with `disable-promisc: no` (kernel reports
+  `promiscuity 8`).
+- `rule-files` includes `/etc/suricata/rules/local.rules`, installed from
+  `suricata/rules/local.rules`.
+- Validates with `suricata -T` before enabling/starting the service.
+
+Three lab-only signatures (SIDs 900001–900003) detect a TCP SYN sweep, XMAS
+scan and ICMP echo sweep. Each is thresholded to avoid alert floods.
+
+### 9.3 Verification (lab IPs only)
+
+```bash
+ping -c 12 -i 0.2 192.168.29.20          # R1 — ICMP sweep
+sudo nmap -sS -F -n 192.168.56.21        # victim — SYN scan
+sudo nmap -sX -F -n 192.168.56.21        # victim — XMAS scan
+sudo python3 - <<'PY'
+import json
+for line in open('/var/log/suricata/eve.json'):
+    d=json.loads(line)
+    a=d.get('alert',{})
+    if a.get('signature_id') in (900001,900002,900003):
+        print(d['timestamp'], a['signature_id'], d.get('src_ip'), '->', d.get('dest_ip'))
+PY
+```
+
+Result: all three local SIDs fired (900001 ×5, 900002 ×1, 900003 ×1); ET scan
+rules for MSSQL/MySQL/PostgreSQL also fired from the SYN scan. Latest startup:
+`53607 rules successfully loaded, 0 rules failed, 0 rules skipped`.
+Suricata RSS ≈ 488 MB; the stack from Phase 3 remains unaffected.
+
+### 9.4 Visibility boundary — important for the report
+
+Promiscuous mode works (`promiscuity 8` on `eth0`), but the vNIC only receives
+frames the virtual switch delivers to this VM: **Kali-sourced, Kali-destined
+and broadcast traffic**. Router-to-router traffic (OSPF adjacencies,
+reconvergence, QoS marking) is **not visible** here and must be evidenced from
+GNS3 link captures, not from a Suricata live capture. Do not claim NIDS
+coverage of transit links.
+
+### 9.5 Handoff to Phase 5
+
+EVE JSON at `/var/log/suricata/eve.json` is the filebeat input for the ELK
+pipeline. No Logstash. Keep `suricata.service` enabled; a `suricata-update`
+refresh does not overwrite the local rules or the customized YAML.
+
+Raw evidence: `docs/evidence/phase4-suricata-checks.txt`,
+`docs/evidence/phase4-suricata.md`.

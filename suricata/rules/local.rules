@@ -1,0 +1,20 @@
+# ---------------------------------------------------------------------------
+# Lab-specific Suricata rules — Phase 4 (HIDS/NIDS lab, ENIT)
+#
+# SIDs 900001-900099 are reserved for this project.
+# Targets are lab IPs only: 192.168.29.20 (R1), 192.168.56.21 (FLARE-VM),
+# 10.0.0.0/24 (transit) and the three router loopbacks.
+#
+# NOTE ON VISIBILITY: Suricata on eth0 sees only traffic that is sourced from
+# Kali, destined to Kali, or broadcast. Router-to-router traffic is NOT visible
+# here — use GNS3 link captures for OSPF/QoS evidence.
+# ---------------------------------------------------------------------------
+
+# T1046/T1595 — TCP SYN sweep from a single source (20 SYNs in 10 s).
+alert tcp any any -> $HOME_NET any (msg:"LAB NIDS TCP SYN sweep (20/10s)"; flags:S; threshold:type threshold, track by_src, count 20, seconds 10; sid:900001; rev:1; classtype:attempted-recon;)
+
+# T1595 — XMAS scan (FIN+PSH+URG set, ACK/RST clear).
+alert tcp any any -> $HOME_NET any (msg:"LAB NIDS TCP XMAS scan flags"; flags:FPU,12; threshold:type limit, track by_src, count 1, seconds 60; sid:900002; rev:1; classtype:attempted-recon;)
+
+# T1595 — ICMP echo sweep (10 requests in 10 s).
+alert icmp any any -> $HOME_NET any (msg:"LAB NIDS ICMP echo sweep (10/10s)"; itype:8; threshold:type threshold, track by_src, count 10, seconds 10; sid:900003; rev:1; classtype:attempted-recon;)
