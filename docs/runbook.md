@@ -26,8 +26,8 @@ Heap caps (must be logged here when the stacks are deployed):
 
 | Service | Heap cap | Configured in |
 |---|---|---|
-| Elasticsearch | _pending (1–2 GB)_ | `docker-compose.yml` / `jvm.options` |
-| Wazuh indexer | _pending (1–2 GB)_ | `wazuh/config/wazuh_indexer_jvm.options` |
+| Elasticsearch | _pending (1–2 GB, Phase 5)_ | `docker-compose.yml` / `jvm.options` |
+| Wazuh indexer | **1024 MB** (`-Xms1024m -Xmx1024m`, verified in the running JVM) | `.env` → `WAZUH_INDEXER_HEAP_MB` → `OPENSEARCH_JAVA_OPTS` in `docker-compose.yml` |
 
 ---
 
@@ -383,3 +383,124 @@ R1 OSPF                 2/2 neighbours FULL/DR (R2 Fa0/0, R3 Fa0/1)
 `.1` (Windows host) and `.100` (VBox DHCP) are never targets. `check-lab.sh`
 verifies the four routes, the dispatcher, and reachability of `.20`, `.56.2`
 and `.56.21`.
+
+---
+
+## 8. Phase 3 — Wazuh single-node (2026-11-26, verified)
+
+Three containers from the official 4.13.0 single-node layout:
+
+| Container | Image | Published on |
+|---|---|---|
+| `wazuh.manager` | `wazuh/wazuh-manager:4.13.0` | `192.168.29.129:1514` (agent), `:1515` (enrolment), `:514/udp` (syslog), `:55000` (API) |
+| `wazuh.indexer` | `wazuh/wazuh-indexer:4.13.0` | `192.168.29.129:9200`, plus `127.0.0.1:9200` |
+| `wazuh.dashboard` | `wazuh/wazuh-dashboard:4.13.0` | `192.168.29.129:443`, plus `127.0.0.1:443` |
+
+Nothing is published on `0.0.0.0`: the stack is reachable from the lab
+(`192.168.29.0/24`) and from Kali itself, not from the physical LAN.
+
+### 8.1 Bring-up
+
+```bash
+cd ~/hids-nids-lab
+cp .env.example .env && chmod 600 .env     # fill the WAZUH_* passwords first
+./scripts/wazuh-init.sh                    # bcrypt hashes + wazuh.yml + TLS certs
+sudo docker compose up -d
+./scripts/wazuh-post-up.sh                 # shared-group ownership (P14)
+```
+
+`wazuh-init.sh` is idempotent: it re-renders the two secret files from `.env`
+and skips certificate generation when `wazuh/config/wazuh_indexer_ssl_certs/`
+is already populated. All generated material is git-ignored.
+
+### 8.2 Health checks that passed
+
+```bash
+curl -sk -u "admin:$WAZUH_INDEXER_PASSWORD" \
+  https://192.168.29.129:9200/_cluster/health?pretty   # status: green, 9 shards
+curl -sk -u "wazuh-wui:$WAZUH_API_PASSWORD" -X POST \
+  "https://127.0.0.1:55000/security/user/authenticate?raw=true"   # HTTP 200 + JWT
+curl -sk -o /dev/null -w '%{http_code}\n' https://127.0.0.1:443/app/login   # 200
+sudo docker exec hids-nids-lab-wazuh.manager-1 /var/ossec/bin/wazuh-control status
+sudo docker exec hids-nids-lab-wazuh.manager-1 /var/ossec/bin/agent_control -l
+```
+
+Result: indexer **green**, API **200**, dashboard login page **200**, manager
+daemons up (`analysisd`, `remoted`, `syscheckd`, `logcollector`, `modulesd`,
+`db`, `execd`, `authd`, `monitord`), Filebeat shipping alerts.
+
+Actual heap, read from the running JVM:
+
+```
+-Xms1024m -Xmx1024m
+```
+
+Container RSS after start: indexer ≈1.7 GiB, manager ≈0.5 GiB, dashboard
+≈0.2 GiB; host still had ≈6.9 GiB available.
+
+### 8.3 Kali agent (ID 001)
+
+```bash
+# repo pinned to the manager's version (P12)
+sudo apt-get install -y --allow-downgrades wazuh-agent=4.13.0-1
+sudo apt-mark hold wazuh-agent
+sudo systemctl enable --now wazuh-agent
+```
+
+Enrolment verified in `/var/ossec/logs/ossec.log`:
+
+```
+wazuh-agentd: INFO: Valid key received
+wazuh-agentd: INFO: (4102): Connected to the server ([192.168.29.129]:1514/tcp).
+```
+
+`agent_control -l` → `ID: 001, Name: Lali, IP: any, Active`, group `default`.
+
+### 8.4 Centralized configuration and custom rules
+
+| File | Container path | Purpose |
+|---|---|---|
+| `wazuh/config/wazuh_cluster/wazuh_manager.conf` | `/wazuh-config-mount/etc/ossec.conf` | manager config (upstream) |
+| `wazuh/config/wazuh_cluster/local_rules.xml` | `/var/ossec/etc/rules/local_rules.xml` | rules 100100–100102 |
+| `wazuh/config/wazuh_cluster/agent-default.conf` | `/var/ossec/etc/shared/default/agent.conf` | Linux agents: realtime FIM on `/home/lali/labtest` |
+| `wazuh/config/wazuh_cluster/agent-windows.conf` | `/var/ossec/etc/shared/windows/agent.conf` | Windows agents: Sysmon + Security + PowerShell, realtime FIM on `C:\Users\Public\labtest` and `hosts` |
+
+Custom rules:
+
+| ID | Level | Trigger |
+|---|---|---|
+| 100100 | 8 | Sysmon event 1 for `whoami/systeminfo/nltest/quser/net(1)` (T1033/T1087/T1082) |
+| 100101 | 10 | FIM change/add under a path matching `labtest` (base 550/554) |
+| 100102 | 12 | 5 × Windows 4625 (base 60122) in 120 s (T1110) |
+
+Validated with `wazuh-analysisd -t` (exit 0) and by a live trigger.
+
+### 8.5 FIM test (proves rule 100101 end to end)
+
+```bash
+echo "fim test" >> /home/lali/labtest/fim-test.txt
+touch /home/lali/labtest/new-file.txt
+```
+
+Alerts observed in `/var/ossec/logs/alerts/alerts.json` within seconds:
+
+```
+rule 100101 level 10 | Lab FIM: monitored file changed or created in the labtest folder
+    /home/lali/labtest/fim-test.txt        | modified | md5 0076240e
+    /home/lali/labtest/new-file-*.txt      | added    | md5 d41d8cd9
+```
+
+### 8.6 Windows agent (FLARE-VM)
+
+WinRM is reachable on the victim (`5985`, `5986` open; `445` open, `22`/`3389`
+closed). Install with `scripts/windows/install-wazuh-agent.ps1` **inside** the
+VM as Administrator (or over WinRM once credentials are provided):
+
+```powershell
+.\install-wazuh-agent.ps1 -Manager 192.168.29.129 -AgentName FLARE-VM
+```
+
+The MSI is pinned to `wazuh-agent-4.13.0-1.msi` and enrols into the `windows`
+group, so the Sysmon/FIM block is applied automatically. Status at the time of
+writing: **not yet installed** — it needs the local Administrator password or a
+manual run in the VM console.

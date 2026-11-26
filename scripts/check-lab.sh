@@ -46,6 +46,31 @@ echo "== Docker =="
 if systemctl is-active --quiet docker; then ok "docker active ($(docker --version 2>/dev/null | cut -d, -f1))"; else bad "docker not running"; fi
 if docker compose version >/dev/null 2>&1; then ok "$(docker compose version)"; else warn "docker compose not usable in this shell (group not refreshed?)"; fi
 
+echo "== Wazuh stack (Phase 3) =="
+REPO="$(cd "$(dirname "$0")/.." && pwd)"
+if docker info >/dev/null 2>&1; then DC="docker compose"; else DC="sudo -n docker compose"; fi
+running=$($DC -f "$REPO/docker-compose.yml" ps --status running --services 2>/dev/null | sort | tr '\n' ' ')
+if [ "$running" = "wazuh.dashboard wazuh.indexer wazuh.manager " ]; then
+  ok "manager + indexer + dashboard running"
+else
+  bad "containers running: ${running:-none} (expected all three)"
+fi
+if [ -f "$REPO/.env" ]; then
+  idx_health=$(
+    set -a; . "$REPO/.env"; set +a
+    curl -sk --max-time 5 -u "admin:$WAZUH_INDEXER_PASSWORD" \
+      "https://127.0.0.1:${WAZUH_INDEXER_PORT:-9200}/_cluster/health" 2>/dev/null |
+      grep -o '"status":"[a-z]*"' | cut -d'"' -f4
+  )
+  [ "$idx_health" = "green" ] && ok "indexer cluster health: green" || bad "indexer health: ${idx_health:-unreachable}"
+else
+  warn ".env missing — cannot query the indexer"
+fi
+agents=$($DC -f "$REPO/docker-compose.yml" exec -T wazuh.manager /var/ossec/bin/agent_control -l 2>/dev/null | grep "Active" | grep -vc "server")
+[ "${agents:-0}" -ge 1 ] && ok "$agents active agent(s)" || warn "no active agents enrolled"
+$DC -f "$REPO/docker-compose.yml" exec -T wazuh.manager /var/ossec/bin/agent_control -l 2>/dev/null |
+  awk -F'Name: |, IP|, Active' '/Active/{print "       "$2}' | sed 's/^/  /'
+
 echo "== Lab reachability (lab IPs only) =="
 for target in "$R1" "$R1_HOSTONLY" "$WIN"; do
   if ping -c1 -W1 "$target" >/dev/null 2>&1; then ok "$target reachable"; else warn "$target unreachable (topology up? VM powered on?)"; fi

@@ -11,6 +11,11 @@ certs/
 *.p12
 *.jks
 
+# Wazuh: rendered credentials + generated TLS material (scripts/wazuh-init.sh)
+wazuh/config/wazuh_indexer_ssl_certs/
+wazuh/config/wazuh_indexer/internal_users.yml
+wazuh/config/wazuh_dashboard/wazuh.yml
+
 # Runtime data / volumes
 data/
 */data/

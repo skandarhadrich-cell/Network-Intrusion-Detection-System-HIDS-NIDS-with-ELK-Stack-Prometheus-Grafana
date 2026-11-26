@@ -1,0 +1,45 @@
+<!--
+  Lab-specific Wazuh rules (Phase 3).
+  Mounted read-only at /var/ossec/etc/rules/local_rules.xml
+
+  Rule IDs 100100-100199 are reserved for this project.
+  Validate with:  docker exec -it hids-nids-lab-wazuh.manager-1 \
+                    /var/ossec/bin/wazuh-logtest
+-->
+<group name="lab_local,">
+
+  <!-- T1033 / T1087 / T1082 — Windows discovery binaries.
+       Fires on Sysmon event 1 (process creation) only. -->
+  <rule id="100100" level="8">
+    <if_sid>61603</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(whoami|systeminfo|nltest|quser|net1?)\.exe$</field>
+    <description>Lab T1033/T1087: Windows discovery tool executed ($(win.eventdata.image))</description>
+    <mitre>
+      <id>T1033</id>
+      <id>T1087</id>
+      <id>T1082</id>
+    </mitre>
+    <group>attack_discovery,</group>
+  </rule>
+
+  <!-- File integrity monitoring on the dedicated test folder.
+       Base rules 550 (checksum changed) and 554 (file added). -->
+  <rule id="100101" level="10">
+    <if_sid>550,554</if_sid>
+    <field name="file" type="pcre2">(?i)labtest</field>
+    <description>Lab FIM: monitored file changed or created in the labtest folder</description>
+    <group>lab_fim,syscheck,</group>
+  </rule>
+
+  <!-- Repeated Windows logon failures (4625) — brute-force pattern.
+       Base rule 60122 = "Logon Failure - Unknown user or bad password". -->
+  <rule id="100102" level="12" frequency="5" timeframe="120">
+    <if_matched_sid>60122</if_matched_sid>
+    <description>Lab T1110: repeated Windows logon failures (5 in 120 s)</description>
+    <mitre>
+      <id>T1110</id>
+    </mitre>
+    <group>authentication_failures,</group>
+  </rule>
+
+</group>

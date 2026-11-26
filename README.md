@@ -56,9 +56,9 @@ docs/                  # runbook, problems, ip-plan, brief, evidence
 
 | Phase | State |
 |---|---|
-| 1. Foundations | Docker ✅, project tree ✅, connectivity ⏳ (GNS3 not built) |
-| 2. Topology & IOS services | ⏳ |
-| 3. Wazuh | ⏳ |
+| 1. Foundations | ✅ |
+| 2. Topology & IOS services | ✅ |
+| 3. Wazuh | ✅ manager/indexer/dashboard + Kali agent; Windows agent pending |
 | 4. Suricata | ⏳ |
 | 5. ELK pipeline | ⏳ |
 | 6. Prometheus + Grafana | ⏳ |
@@ -67,9 +67,25 @@ docs/                  # runbook, problems, ip-plan, brief, evidence
 | 9. Alerting + demo | ⏳ |
 | 10. Documentation | ⏳ |
 
+## Wazuh quickstart (Phase 3)
+
+```bash
+cp .env.example .env && chmod 600 .env   # set the WAZUH_* passwords
+./scripts/wazuh-init.sh                  # hashes + TLS material (git-ignored)
+sudo docker compose up -d
+./scripts/wazuh-post-up.sh               # fix shared-group ownership
+```
+
+Dashboard: `https://192.168.29.129/` — user `admin`, password
+`WAZUH_INDEXER_PASSWORD` from `.env`. API: `https://192.168.29.129:55000`.
+Indexer: `https://192.168.29.129:9200`. Ports are never bound to `0.0.0.0`.
+
+Windows victim agent: run `scripts/windows/install-wazuh-agent.ps1` as
+Administrator inside the FLARE-VM (pinned to 4.13.0, joins the `windows` group).
+
 ## Quick checks
 
 ```bash
-./scripts/check-lab.sh          # interfaces, docker, lab reachability
-docker compose version
+./scripts/check-lab.sh          # interfaces, routes, docker, Wazuh stack, reachability
+sudo docker compose ps
 ```

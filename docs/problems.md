@@ -241,3 +241,116 @@ journalctl -t lab-routes --no-pager | tail -3
 
 `scripts/check-lab.sh` now warns if any route or the dispatcher itself is
 missing.
+
+---
+
+## P12 — Wazuh agent 4.14.11 is rejected by a 4.13.0 manager
+
+**Symptom** — `apt-get install wazuh-agent` from `packages.wazuh.com/4.x/apt`
+installs **4.14.11**, but the manager is **4.13.0**. Enrolment fails; the
+manager logs a version mismatch (an agent may not be newer than its manager).
+
+**Cause** — the 4.x apt repository only carries the newest 4.14.x packages;
+`apt` has no reason to pick an older release.
+
+**Fix** — pin the agent to the manager's version and hold it:
+
+```bash
+sudo apt-get install -y --allow-downgrades wazuh-agent=4.13.0-1
+sudo apt-mark hold wazuh-agent
+```
+
+`4.13.0-1` is still present in the pool
+(`https://packages.wazuh.com/4.x/apt/pool/main/w/wazuh-agent/`). The Windows MSI
+is pinned the same way in `scripts/windows/install-wazuh-agent.ps1`.
+
+**Rule** — when the manager image is upgraded, unhold and reinstall the agent at
+the same version.
+
+---
+
+## P13 — Manager crash-loops: "There was an error configuring the API user"
+
+**Symptom** — `wazuh.manager` restarts every few seconds; `docker compose logs`
+shows `There was an error configuring the API user`, then s6 exits.
+
+**Cause** — `API_PASSWORD` came from `openssl rand -hex 16`, i.e. lowercase hex
+only. Wazuh's API enforces a complexity policy (upper + lower + digit + symbol,
+length ≥ 8). The manager refuses the password and aborts its init.
+
+**Fix** — generate passwords that satisfy the policy, e.g.:
+
+```bash
+gen() { printf 'Aa1!%s' "$(openssl rand -hex 10)"; }
+```
+
+`scripts/wazuh-init.sh` then re-renders `internal_users.yml` / `wazuh.yml`.
+Existing volumes must be removed once (`docker compose down -v`) because the
+indexer's security config was initialised with the old hashes.
+
+---
+
+## P14 — `Unable to open file: 'etc/shared/windows/merged.mg' (Permission denied)`
+
+**Symptom** — `wazuh-remoted` logs the error above every time it tries to push
+the Windows group; agents in the `windows` group would never receive their
+configuration.
+
+**Cause** — `docker compose` bind-mounts
+`wazuh/config/wazuh_cluster/agent-windows.conf` into
+`/var/ossec/etc/shared/windows/`, a directory that does not exist in the image.
+Docker creates the parent directory as `root`, but `wazuh-remoted` runs as
+`wazuh` and cannot write `merged.mg` into it. The `default` group works because
+the image already ships it with the right owner.
+
+**Fix** — after every container recreation:
+
+```bash
+./scripts/wazuh-post-up.sh
+```
+
+which runs `chown wazuh:wazuh /var/ossec/etc/shared/{default,windows}` inside the
+manager. Idempotent; safe to run any time.
+
+---
+
+## P15 — Indexer/dashboard unreachable from `127.0.0.1`
+
+**Symptom** — `curl https://127.0.0.1:9200` returns `000` while
+`https://192.168.29.129:9200` works.
+
+**Cause** — the ports were deliberately published on the VMnet8 address only
+(`192.168.29.129:9200:9200`), to keep the stack off the physical LAN. Docker
+then does not listen on loopback.
+
+**Fix** — publish each port twice, lab address and loopback:
+
+```yaml
+- "192.168.29.129:9200:9200"
+- "127.0.0.1:9200:9200"
+```
+
+Still no `0.0.0.0` binding. `check-lab.sh` queries the loopback address.
+
+---
+
+## P16 — Realtime FIM silently produced no alerts
+
+**Symptom** — `/home/lali/labtest` was listed as
+`Directory set for real time monitoring`, the initial scan ran, but creating and
+modifying files produced no `550`/`554`/`100101` alert, even after 20 s.
+
+**Diagnosis** — the directory's inode was **not** among the agent's inotify
+watches (`/proc/<syscheckd>/fdinfo/*`); the watches belonged to other inodes. A
+manual scan still would have caught the files at the next 300 s cycle, so the
+miss was realtime-specific.
+
+**Fix** — `sudo systemctl restart wazuh-agent`. On restart the watch for the
+`labtest` inode was registered (verified in `fdinfo`), and a subsequent
+append/create produced rule `100101` within seconds.
+
+**Note** — the exact trigger is not proven; the most likely cause is that the
+watched directory was created or replaced while the first scan was still
+running, leaving the watch on a stale inode. If realtime FIM looks dead after a
+fresh enrolment, restart the agent and re-check the watch before debugging
+rules.
