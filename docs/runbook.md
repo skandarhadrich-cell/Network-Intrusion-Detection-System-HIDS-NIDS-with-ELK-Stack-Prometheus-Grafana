@@ -820,12 +820,15 @@ loss for baseline, transient 30 ms `tc netem` impairment, restored state and a
 300-packet load; under load jitter (mdev) was 2.3 ms with 0 priority drops.
 The netem qdisc was removed immediately; `fq_codel` is restored.
 
-### 13.3 Outstanding GNS3 evidence
+### 13.3 Limitation — GNS3 link capture
 
 Packet-level proof on the **router-to-router links** (DSCP 46 on R1↔R2,
-optional OSPF convergence timing from a link pause) must be captured on the
-Windows GNS3 host — it is not reachable from Kali. Exact steps are in
-`docs/evidence/phase8-qos.md`. Do not substitute Suricata's live capture.
+optional OSPF convergence timing from a link pause) would have to be captured
+on the Windows GNS3 host, which is not reachable from Kali. By user decision
+the phase is closed on the IOS counter and Kali-side DSCP evidence above; the
+GNS3 capture is a **documented limitation**, not a failed check. Exact capture
+steps remain in `docs/evidence/phase8-qos.md` for a future run. Do not
+substitute Suricata's live capture.
 
 Raw evidence: `docs/evidence/phase8-qos-checks.txt`,
 `docs/evidence/phase8-qos.md`.

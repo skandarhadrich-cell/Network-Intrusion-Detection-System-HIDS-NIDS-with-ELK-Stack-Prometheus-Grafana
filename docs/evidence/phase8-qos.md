@@ -1,4 +1,8 @@
-# Phase 8 — QoS (applied and CLI-verified 2026-11-26; GNS3 capture pending)
+# Phase 8 — QoS (applied and CLI-verified 2026-11-26)
+
+**Closure decision (user, 2026-11-26):** Phase 8 is closed on the IOS counter
+and Kali-side packet evidence below. The GNS3 link capture was not performed
+and is carried forward as a documented limitation, not as a failed check.
 
 ## Policy
 
@@ -57,7 +61,7 @@ The netem qdisc was removed immediately after the test; `tc qdisc show dev
 eth0` reports `fq_codel` again. Under load the priority class delivered 465
 packets with **0 drops** and jitter (mdev) fell to 2.3 ms.
 
-## GNS3 capture — still to be done by the user
+## GNS3 capture — not performed (documented limitation)
 
 GNS3 runs on the Windows host and is not reachable from Kali (no GNS3 server
 on the lab LAN, no shared project folder mounted). These steps must be run
