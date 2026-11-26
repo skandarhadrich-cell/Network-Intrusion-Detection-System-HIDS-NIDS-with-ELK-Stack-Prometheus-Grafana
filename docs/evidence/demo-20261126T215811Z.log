@@ -1,0 +1,63 @@
+ENIT HIDS/NIDS lab demo — 2026-11-26T21:58:11Z
+Targets: R1 192.168.29.20 | victim 192.168.56.21 | Kali 192.168.29.129
+Log: docs/evidence/demo-20261126T215811Z.log
+
+=== T+0 | Health baseline ===
+  [32mOK[0m   Docker Compose version 2.40.3-3
+  [32mOK[0m   manager + indexer + dashboard running
+  [32mOK[0m   indexer cluster health: green
+  [32mOK[0m   2 active agent(s)
+  [32mOK[0m   elasticsearch + filebeat + kibana running
+  [32mOK[0m   Elasticsearch health: yellow (yellow = single-node, expected)
+  [32mOK[0m   suricata-* docs: 4230
+  [32mOK[0m   wazuh-elk-* docs: 3649
+  [32mOK[0m   Kibana API HTTP 200
+  [32mOK[0m   192.168.29.20 reachable
+  [32mOK[0m   192.168.56.2 reachable
+  [32mOK[0m   192.168.56.21 reachable
+  [32mOK[0m   suricata active (Suricata)
+  [32mOK[0m   lab config + local.rules deployed
+  [32mOK[0m   EVE JSON present
+  [32mOK[0m   promiscuity=8 on eth0
+  [32mOK[0m   tshark 4.6.4.
+  [32mOK[0m   prometheus + grafana + 3 exporters running
+  [32mOK[0m   Prometheus targets up: 13/13
+  [32mOK[0m   Grafana API HTTP 200
+
+=== T+1 | Pre-attack counts ===
+suricata custom SIDs: "count":19
+wazuh lab rules:      "count":135
+
+=== T+2 | NIDS recon — ICMP to R1, SYN/XMAS to victim ===
+
+=== T+3 | HIDS brute force — 5 failed logons as nonexistent labghost ===
+5 failed logons sent (labghost does not exist; labadmin cannot be locked out)
+
+=== T+4 | HIDS FIM + discovery on the victim and Kali ===
+Windows + Linux FIM files and discovery commands executed
+
+=== T+5 | Provision Kibana alerting (idempotent) ===
+OK: server-log connector already exists
+OK: updated rule 'Lab - Suricata custom SIDs (900001-3)'
+OK: updated rule 'Lab - Wazuh T1110 (rule 100102)'
+OK: verify with GET http://127.0.0.1:5602/api/alerting/rules/_find
+
+=== T+6 | Wait for analysisd, Filebeat and Kibana rule evaluation ===
+
+=== T+7 | End-to-end verification ===
+suricata custom SIDs: "count":22
+wazuh 100102:         "count":3
+wazuh 100101:         "count":12
+kibana alert docs:    "count":2
+Kibana server-log actions:
+kibana-1  | [2026-11-26T22:00:18.671+00:00][INFO ][plugins.actions.server-log] Server log: LAB ALERT: Wazuh rule 100102 (repeated logon failures) — 2 hits in 10m
+kibana-1  | [2026-11-26T22:00:36.665+00:00][INFO ][plugins.actions.server-log] Server log: LAB ALERT: Suricata custom NIDS SID fired — 9 hits
+kibana-1  | [2026-11-26T22:01:18.677+00:00][INFO ][plugins.actions.server-log] Server log: LAB ALERT: Wazuh rule 100102 (repeated logon failures) — 2 hits in 10m
+kibana-1  | [2026-11-26T22:01:36.719+00:00][INFO ][plugins.actions.server-log] Server log: LAB ALERT: Suricata custom NIDS SID fired — 9 hits
+Grafana health: HTTP 200
+
+=== T+8 | Scope reminder ===
+Containment is policy-based only: FLARE-VM Adapter 1 remains VirtualBox NAT,
+so the victim is NOT internet-contained. No topology/IP/route/firewall change.
+Router-to-router OSPF/QoS evidence requires GNS3 link captures, not Suricata.
+Demo complete: 2026-11-26T22:01:39Z

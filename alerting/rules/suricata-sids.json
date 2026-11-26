@@ -1,0 +1,32 @@
+{
+  "name": "Lab - Suricata custom SIDs (900001-3)",
+  "rule_type_id": ".es-query",
+  "consumer": "stackAlerts",
+  "schedule": { "interval": "1m" },
+  "params": {
+    "index": ["suricata-*"],
+    "esQuery": "{\"query\":{\"query_string\":{\"query\":\"alert.signature_id:(900001 OR 900002 OR 900003)\"}}}",
+    "timeField": "@timestamp",
+    "timeWindowSize": 10,
+    "timeWindowUnit": "m",
+    "aggType": "count",
+    "thresholdComparator": ">",
+    "threshold": [0],
+    "size": 10,
+    "groupBy": "all",
+    "excludeHitsFromPreviousRun": false
+  },
+  "actions": [
+    {
+      "id": "__CONNECTOR_ID__",
+      "group": "query matched",
+      "params": {
+        "level": "info",
+        "message": "LAB ALERT: Suricata custom NIDS SID fired — {{context.value}} hits"
+      },
+      "frequency": { "summary": false, "notify_when": "onActiveAlert" }
+    }
+  ],
+  "tags": ["lab", "nids"],
+  "enabled": true
+}

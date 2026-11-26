@@ -670,3 +670,32 @@ that its conversation counts predate sanitisation.
 **Prevention** — the secret scan now includes `COMMUNITY` in the key names it
 checks, and future captures must use a filter that excludes SNMP or be
 sanitised before being added to the repository.
+
+---
+
+## P30 — No external SMTP/webhook destination in this lab
+
+**Observation** — `SMTP_HOST`, `SMTP_USER`, `SMTP_PASSWORD`, `ALERT_TO` and
+`WEBHOOK_URL` are empty in `.env`, so an email or webhook connector cannot be
+configured without inventing a destination.
+
+**Resolution** — Kibana alerting uses a `.server-log` connector instead. Rules
+still produce real alert documents in `.internal.alerts-stack-*` and log lines
+in the Kibana container. The report must say that notification is local, not
+email/webhook delivery. If a real SMTP host is supplied later, add an `.email`
+connector to `scripts/alerting-init.sh`.
+
+---
+
+## P31 — Stale `WIN_VICTIM_IP` in the local `.env`
+
+**Symptom** — the first demo run aborted immediately: `refusal: victim
+192.168.29.21 is not a lab IP`.
+
+**Cause** — the git-ignored `.env` still held the old `192.168.29.21` value,
+while `.env.example` and the runbook use `192.168.56.21`.
+
+**Fix** — corrected `.env` to `WIN_VICTIM_IP=192.168.56.21` and re-ran the
+demo successfully. The hard safety gate in `scripts/demo.sh` prevented any
+traffic to the wrong address, which is why this is recorded as a caught error
+rather than a silent mis-target.

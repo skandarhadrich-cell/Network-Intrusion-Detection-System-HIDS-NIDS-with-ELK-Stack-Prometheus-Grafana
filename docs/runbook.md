@@ -832,3 +832,40 @@ substitute Suricata's live capture.
 
 Raw evidence: `docs/evidence/phase8-qos-checks.txt`,
 `docs/evidence/phase8-qos.md`.
+
+## 14. Phase 9 — Alerting and demo (2026-11-26, verified)
+
+### 14.1 Alerting
+
+No SMTP host, recipient or webhook is configured in `.env`, so alerting uses a
+self-contained Kibana `.server-log` connector (`lab-server-log`) and two
+`.es-query` rules from `alerting/rules/`:
+
+- `Lab - Wazuh T1110 (rule 100102)` — `wazuh-elk-*`, >0 in 10 m;
+- `Lab - Suricata custom SIDs (900001-3)` — `suricata-*`, >0 in 10 m.
+
+Both run every minute with action group `query matched` and
+`notify_when: onActiveAlert`. `scripts/alerting-init.sh` is idempotent.
+
+```bash
+./scripts/alerting-init.sh
+```
+
+Verified: both rules enabled, two alert documents in
+`.internal.alerts-stack-*`, and `LAB ALERT:` lines in the Kibana container log.
+No external email or webhook delivery is claimed (P30).
+
+### 14.2 Dashboard and demo
+
+The Grafana overview has a seventh panel, `Lab scope and limitations`, with
+the IP plan, visibility/containment caveats and expected yellow ES health.
+
+`scripts/demo.sh` runs a ~10-minute lab-only sequence (health → recon → failed
+logons → FIM/discovery → alert provisioning → verification) with a hard target
+safety gate and no password in its output. The recorded run
+`docs/evidence/demo-20261126T215811Z.log` shows all checks green, Suricata SIDs
+19→22, Wazuh 100101 = 12 / 100102 = 3, two Kibana alert documents, server-log
+actions and Grafana HTTP 200.
+
+Raw evidence: `docs/evidence/phase9-alerting-demo.md`,
+`docs/evidence/demo-*.log`.

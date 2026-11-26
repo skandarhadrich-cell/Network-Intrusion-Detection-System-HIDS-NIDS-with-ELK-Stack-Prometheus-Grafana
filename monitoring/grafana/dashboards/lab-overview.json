@@ -123,6 +123,16 @@
         "legend": { "displayMode": "list", "placement": "bottom" },
         "tooltip": { "mode": "multi" }
       }
+    },
+    {
+      "id": 7,
+      "type": "text",
+      "title": "Lab scope and limitations",
+      "gridPos": { "h": 5, "w": 24, "x": 0, "y": 24 },
+      "options": {
+        "mode": "markdown",
+        "content": "**ENIT HIDS/NIDS lab — verified scope**\n\n- Kali `eth0` 192.168.29.129/24, gateway 192.168.29.2; lab routes via R1 192.168.29.20.\n- Routers R1/R2/R3 loopbacks 1.1.1.1 / 2.2.2.2 / 3.3.3.3, OSPF 6/6 FULL. R1 is managed at 192.168.29.20 (SSH/SNMP to its loopback time out).\n- Suricata sees only Kali-sourced, Kali-destined and broadcast traffic. Router-to-router OSPF/QoS evidence needs GNS3 link captures.\n- Containment is **policy-based only**: FLARE-VM Adapter 1 is still VirtualBox NAT, so the victim is **not internet-contained**.\n- Elasticsearch health `yellow` is expected on a single-node cluster."
+      }
     }
   ]
 }

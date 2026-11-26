@@ -147,6 +147,12 @@ tgt=$(curl -sf --max-time 5 http://127.0.0.1:9090/api/v1/targets 2>/dev/null |
 gcode=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:3000/api/health 2>/dev/null)
 [ "$gcode" = "200" ] && ok "Grafana API HTTP 200" || warn "Grafana API HTTP ${gcode:-000}"
 
+echo "== Alerting (Phase 9) =="
+enabled_rules=$(curl -sf --max-time 5 -u "elastic:$ELASTIC_PASSWORD" \
+  "http://127.0.0.1:${KIBANA_PORT:-5602}/api/alerting/rules/_find" 2>/dev/null |
+  python3 -c 'import sys,json; print(sum(1 for r in json.load(sys.stdin).get("data",[]) if r.get("enabled")))' 2>/dev/null)
+[ "$enabled_rules" = "2" ] && ok "Kibana alert rules enabled: $enabled_rules" || warn "Kibana alert rules enabled: ${enabled_rules:-unreachable} (expected 2)"
+
 echo "== Disk / RAM =="
 df -h / | awk 'NR==2{printf "  disk: %s used of %s (%s)\n",$3,$2,$5}'
 free -h | awk '/^Mem:/{printf "  ram : %s used of %s, %s available\n",$3,$2,$7}'

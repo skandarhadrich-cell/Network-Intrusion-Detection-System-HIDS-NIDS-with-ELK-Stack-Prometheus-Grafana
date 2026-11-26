@@ -1,0 +1,32 @@
+{
+  "name": "Lab - Wazuh T1110 (rule 100102)",
+  "rule_type_id": ".es-query",
+  "consumer": "stackAlerts",
+  "schedule": { "interval": "1m" },
+  "params": {
+    "index": ["wazuh-elk-*"],
+    "esQuery": "{\"query\":{\"query_string\":{\"query\":\"rule.id:100102\"}}}",
+    "timeField": "@timestamp",
+    "timeWindowSize": 10,
+    "timeWindowUnit": "m",
+    "aggType": "count",
+    "thresholdComparator": ">",
+    "threshold": [0],
+    "size": 10,
+    "groupBy": "all",
+    "excludeHitsFromPreviousRun": false
+  },
+  "actions": [
+    {
+      "id": "__CONNECTOR_ID__",
+      "group": "query matched",
+      "params": {
+        "level": "info",
+        "message": "LAB ALERT: Wazuh rule 100102 (repeated logon failures) — {{context.value}} hits in {{rule.params.timeWindowSize}}{{rule.params.timeWindowUnit}}"
+      },
+      "frequency": { "summary": false, "notify_when": "onActiveAlert" }
+    }
+  ],
+  "tags": ["lab", "hids"],
+  "enabled": true
+}
