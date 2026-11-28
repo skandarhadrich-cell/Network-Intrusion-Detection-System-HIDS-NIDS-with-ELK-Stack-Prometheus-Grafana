@@ -75,6 +75,20 @@ docs/                  # runbook, problems, ip-plan, brief, evidence
 - `docs/report-notes.md` — report-ready narrative following brief §4 structure.
 - `docs/runbook.md` — all reproducible commands; `docs/problems.md` — P1–P31.
 
+## Visual demo (professor run-through)
+
+From the Kali **desktop** session (so browser tabs appear on screen):
+
+```bash
+./scripts/demo-visual.sh
+```
+
+It brings up all three compose projects and Suricata, provisions the Kibana
+alert rules, waits for the four UIs, and opens Wazuh, Kibana, Grafana
+(`enit-lab-overview`) and Prometheus targets in browser tabs. Logins are in
+the git-ignored `.env` and are never printed. Run `./scripts/demo.sh` in a
+second terminal to generate live events while the dashboards are open.
+
 ## Wazuh quickstart (Phase 3)
 
 ```bash

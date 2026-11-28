@@ -887,3 +887,45 @@ assembled from the recorded evidence:
 Before handing in, re-run `./scripts/check-lab.sh` and the secret scan; do not
 copy `.env`, certificates, real router configs or unsanitised captures into the
 report.
+
+## 16. Visual demo for a live presentation
+
+Run this from the Kali **desktop** session (`DISPLAY` set), not over plain SSH:
+
+```bash
+./scripts/demo-visual.sh
+```
+
+The script:
+
+1. ensures the Wazuh, ELK and monitoring compose projects are up;
+2. starts Suricata;
+3. provisions the two Kibana alert rules with `./scripts/alerting-init.sh`;
+4. waits for the Wazuh dashboard, Kibana, Grafana and Prometheus APIs;
+5. opens these tabs:
+
+| Tab | Purpose |
+|---|---|
+| `https://192.168.29.129/` | Wazuh agents, rule 100102, FIM events |
+| `http://127.0.0.1:5602/` | Kibana Discover on `suricata-*` / `wazuh-elk-*` and Alerting rules |
+| `http://127.0.0.1:3000/d/enit-lab-overview` | Grafana 7-panel overview |
+| `http://127.0.0.1:9090/targets` | Prometheus 13/13 targets |
+
+Logins are read from the git-ignored `.env`: `admin` / `WAZUH_INDEXER_PASSWORD`
+for Wazuh, `elastic` / `ELASTIC_PASSWORD` for Kibana, and
+`GRAFANA_ADMIN_USER` / `GRAFANA_ADMIN_PASSWORD` for Grafana. Prometheus needs
+no login. The Wazuh dashboard uses a self-signed certificate — accept the
+warning. Never paste credential values into the repository, README or docs.
+
+In a second terminal, run `./scripts/demo.sh` to generate lab-only events and
+print before/after detection counts while the dashboards are open. For a live
+alert feed:
+
+```bash
+sudo -n tail -f /var/log/suricata/eve.json \
+  | jq -c 'select(.event_type=="alert") | {time:.timestamp,src:.src_ip,dst:.dest_ip,sid:.alert.signature_id,sig:.alert.signature}'
+
+sudo -n docker exec hids-nids-lab-wazuh.manager-1 \
+  tail -f /var/ossec/logs/alerts/alerts.json \
+  | jq -c 'select(.rule.level >= 8) | {time:.timestamp,rule:.rule.id,level:.rule.level,agent:.agent.name,desc:.rule.description}'
+```
