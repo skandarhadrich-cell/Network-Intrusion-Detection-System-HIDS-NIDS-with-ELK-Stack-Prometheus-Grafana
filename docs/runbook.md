@@ -869,3 +869,21 @@ actions and Grafana HTTP 200.
 
 Raw evidence: `docs/evidence/phase9-alerting-demo.md`,
 `docs/evidence/demo-*.log`.
+
+## 15. Phase 10 — Final documentation (2026-11-28)
+
+No lab configuration was changed in this phase. The final deliverables were
+assembled from the recorded evidence:
+
+- `docs/architecture.md` — Mermaid topology and telemetry diagrams, port
+  bindings and repository map.
+- `docs/final-report.md` — requirements traceability, KPI table with formulas
+  and data sources, verified facts vs assumptions, limitations, evidence index
+  and fast reproduction path.
+- `docs/report-notes.md` — narrative outline matching the course report
+  structure (introduction → presentation → cahier des charges → realization →
+  conclusion → bibliography/annexes), including the mandatory caveats.
+
+Before handing in, re-run `./scripts/check-lab.sh` and the secret scan; do not
+copy `.env`, certificates, real router configs or unsanitised captures into the
+report.

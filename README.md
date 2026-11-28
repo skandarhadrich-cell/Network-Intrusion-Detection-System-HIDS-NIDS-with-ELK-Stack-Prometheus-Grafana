@@ -65,7 +65,15 @@ docs/                  # runbook, problems, ip-plan, brief, evidence
 | 7. Attacks | ✅ lab-only recon + brute-force/FIM/discovery; Suricata + Wazuh + ES alerts verified |
 | 8. QoS | ✅ marking + LLQ on R1/R2/R3, CLI counters + Kali DSCP verified (GNS3 link capture not available — documented limitation) |
 | 9. Alerting + demo | ✅ Kibana server-log rules firing, 7-panel dashboard, 10-min lab-only demo script |
-| 10. Documentation | ⏳ |
+| 10. Documentation | ✅ architecture diagrams, KPI/results table, report-ready notes |
+
+## Final deliverables
+
+- `docs/architecture.md` — topology and telemetry diagrams, repository map.
+- `docs/final-report.md` — verified KPIs, requirements traceability,
+  verified facts vs assumptions, limitations and evidence index.
+- `docs/report-notes.md` — report-ready narrative following brief §4 structure.
+- `docs/runbook.md` — all reproducible commands; `docs/problems.md` — P1–P31.
 
 ## Wazuh quickstart (Phase 3)
 
