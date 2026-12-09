@@ -11,10 +11,36 @@
 # ---------------------------------------------------------------------------
 
 # T1046/T1595 — TCP SYN sweep from a single source (20 SYNs in 10 s).
-alert tcp any any -> $HOME_NET any (msg:"LAB NIDS TCP SYN sweep (20/10s)"; flags:S; threshold:type threshold, track by_src, count 20, seconds 10; sid:900001; rev:1; classtype:attempted-recon;)
+alert tcp any any -> $HOME_NET any (msg:"LAB NIDS TCP SYN sweep (20/10s)"; flags:S; threshold:type both, track by_src, count 20, seconds 10; sid:900001; rev:2; classtype:attempted-recon;)
 
 # T1595 — XMAS scan (FIN+PSH+URG set, ACK/RST clear).
-alert tcp any any -> $HOME_NET any (msg:"LAB NIDS TCP XMAS scan flags"; flags:FPU,12; threshold:type limit, track by_src, count 1, seconds 60; sid:900002; rev:1; classtype:attempted-recon;)
+alert tcp any any -> $HOME_NET any (msg:"LAB NIDS TCP XMAS scan flags"; flags:FPU; flow:stateless; threshold:type both, track by_src, count 10, seconds 10; sid:900002; rev:3; classtype:attempted-recon;)
 
 # T1595 — ICMP echo sweep (10 requests in 10 s).
-alert icmp any any -> $HOME_NET any (msg:"LAB NIDS ICMP echo sweep (10/10s)"; itype:8; threshold:type threshold, track by_src, count 10, seconds 10; sid:900003; rev:1; classtype:attempted-recon;)
+alert icmp any any -> $HOME_NET any (msg:"LAB NIDS ICMP echo sweep (10/10s)"; itype:8; threshold:type both, track by_src, count 10, seconds 10; sid:900003; rev:2; classtype:attempted-recon;)
+
+# ---------------------------------------------------------------------------
+# Phase 11 — additional lab-only attack scenarios (SIDs 900004-900011)
+# Same scope: lab addresses only.
+# ---------------------------------------------------------------------------
+
+# T1046 — UDP port scan (25 UDP probes from one source in 10 s).
+alert udp any any -> $HOME_NET any (msg:"LAB NIDS UDP port scan (25/10s)"; threshold:type both, track by_src, count 25, seconds 10; sid:900004; rev:2; classtype:attempted-recon;)
+
+# T1595 — TCP NULL scan (no TCP flags set).
+alert tcp any any -> $HOME_NET any (msg:"LAB NIDS TCP NULL scan (no flags)"; flags:0; flow:stateless; threshold:type both, track by_src, count 10, seconds 10; sid:900005; rev:4; classtype:attempted-recon;)
+
+# T1595 — FIN-only scan (FIN set, all other flags clear).
+alert tcp any any -> $HOME_NET any (msg:"LAB NIDS TCP FIN scan"; flags:F; flow:stateless; threshold:type both, track by_src, count 10, seconds 10; sid:900006; rev:3; classtype:attempted-recon;)
+
+# T1595 — ACK-only scan (ACK set, all other flags clear).
+alert tcp any any -> $HOME_NET any (msg:"LAB NIDS TCP ACK scan"; flags:A; flow:stateless; dsize:0; window:1024; threshold:type both, track by_src, count 10, seconds 10; sid:900007; rev:5; classtype:attempted-recon;)
+
+# T1135 — SMB enumeration / share listing (SMB session setup to 445).
+alert tcp any any -> $HOME_NET 445 (msg:"LAB NIDS SMB enumeration attempt"; flow:to_server,established; content:"SMB"; depth:8; threshold:type limit, track by_src, count 1, seconds 30; sid:900009; rev:2; classtype:attempted-recon;)
+
+# T1046 — SNMP probe using a default community string.
+alert udp any any -> $HOME_NET 161 (msg:"LAB NIDS SNMP default community probe"; content:"public"; nocase; threshold:type limit, track by_src, count 1, seconds 60; sid:900010; rev:1; classtype:attempted-recon;)
+
+# T1110 — SSH connection burst consistent with password brute force.
+alert tcp any any -> $HOME_NET 22 (msg:"LAB NIDS SSH connection burst (brute force)"; flags:S; threshold:type both, track by_src, count 10, seconds 60; sid:900011; rev:3; classtype:attempted-admin;)

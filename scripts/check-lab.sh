@@ -70,6 +70,10 @@ agents=$($DC -f "$REPO/docker-compose.yml" exec -T wazuh.manager /var/ossec/bin/
 [ "${agents:-0}" -ge 1 ] && ok "$agents active agent(s)" || warn "no active agents enrolled"
 $DC -f "$REPO/docker-compose.yml" exec -T wazuh.manager /var/ossec/bin/agent_control -l 2>/dev/null |
   awk -F'Name: |, IP|, Active' '/Active/ && !/server/{print "       "$2}' | sed 's/^/  /'
+wrules=$($DC -f "$REPO/docker-compose.yml" exec -T wazuh.manager \
+  grep -c 'id="1001' /var/ossec/etc/rules/local_rules.xml 2>/dev/null | tr -d '\r')
+[ "${wrules:-0}" -eq 7 ] && ok "lab Wazuh rules loaded: 100100–100106" \
+  || warn "lab Wazuh rules loaded: ${wrules:-0} (expected 7) — restart wazuh.manager"
 
 echo "== ELK pipeline (Phase 5) =="
 ELK_COMPOSE="$REPO/docker-compose.elk.yml"
@@ -107,6 +111,11 @@ for target in "$R1" "$R1_HOSTONLY" "$WIN"; do
   if ping -c1 -W1 "$target" >/dev/null 2>&1; then ok "$target reachable"; else warn "$target unreachable (topology up? VM powered on?)"; fi
 done
 
+echo "== QoS overlay links (SW12/SW23) =="
+for target in 10.0.0.14 10.0.0.18; do
+  if ping -c1 -W1 "$target" >/dev/null 2>&1; then ok "QoS link end $target reachable (OSPF cost 1 path)"; else warn "QoS link end $target unreachable — check SW12/SW23 and router Fa ports"; fi
+done
+
 echo "== Suricata (Phase 4) =="
 if systemctl is-active --quiet suricata 2>/dev/null; then
   ok "suricata active ($(suricata -V 2>/dev/null | awk '{print $3}'))"
@@ -117,6 +126,13 @@ if [ -r /etc/suricata/suricata.yaml ] && grep -q '/etc/suricata/rules/local.rule
   ok "lab config + local.rules deployed"
 else
   warn "lab config not deployed — run scripts/suricata-deploy.sh"
+fi
+if [ -r /etc/suricata/rules/local.rules ]; then
+  sids=$(grep -c 'sid:9000' /etc/suricata/rules/local.rules 2>/dev/null)
+  [ "${sids:-0}" -eq 10 ] && ok "local rules deployed: $sids SIDs (900001–900007, 900009–900011)" \
+    || warn "local rules SIDs: ${sids:-0} (expected 10) — run scripts/suricata-deploy.sh"
+else
+  warn "/etc/suricata/rules/local.rules missing"
 fi
 if sudo -n test -s /var/log/suricata/eve.json 2>/dev/null || test -s /var/log/suricata/eve.json 2>/dev/null; then
   ok "EVE JSON present"
@@ -148,10 +164,15 @@ gcode=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 http://127.0.0.1:300
 [ "$gcode" = "200" ] && ok "Grafana API HTTP 200" || warn "Grafana API HTTP ${gcode:-000}"
 
 echo "== Alerting (Phase 9) =="
-enabled_rules=$(curl -sf --max-time 5 -u "elastic:$ELASTIC_PASSWORD" \
-  "http://127.0.0.1:${KIBANA_PORT:-5602}/api/alerting/rules/_find" 2>/dev/null |
-  python3 -c 'import sys,json; print(sum(1 for r in json.load(sys.stdin).get("data",[]) if r.get("enabled")))' 2>/dev/null)
-[ "$enabled_rules" = "2" ] && ok "Kibana alert rules enabled: $enabled_rules" || warn "Kibana alert rules enabled: ${enabled_rules:-unreachable} (expected 2)"
+if [ -f "$REPO/.env" ]; then (
+  set -a; . "$REPO/.env"; set +a
+  enabled_rules=$(curl -sf --max-time 5 -u "elastic:$ELASTIC_PASSWORD" \
+    "http://127.0.0.1:${KIBANA_PORT:-5602}/api/alerting/rules/_find" 2>/dev/null |
+    python3 -c 'import sys,json; print(sum(1 for r in json.load(sys.stdin).get("data",[]) if r.get("enabled")))' 2>/dev/null)
+  [ "$enabled_rules" = "2" ] && ok "Kibana alert rules enabled: $enabled_rules" || warn "Kibana alert rules enabled: ${enabled_rules:-unreachable} (expected 2)"
+); else
+  warn ".env missing — cannot query Kibana alerting"
+fi
 
 echo "== Disk / RAM =="
 df -h / | awk 'NR==2{printf "  disk: %s used of %s (%s)\n",$3,$2,$5}'

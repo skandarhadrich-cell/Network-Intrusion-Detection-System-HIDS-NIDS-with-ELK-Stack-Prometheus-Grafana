@@ -60,9 +60,44 @@ so there is exactly one route to each neighbour (no proxy-ARP ambiguity).
 | R3 `Fa0/1` ↔ R1 `Fa0/1` | `10.0.0.8/30` | `10.0.0.10` | R3 `10.0.0.9` |
 | Loopbacks | `/32` | R1 `1.1.1.1`, R2 `2.2.2.2`, R3 `3.3.3.3` | OSPF router-id, SNMP/syslog source |
 
-OSPF area 0, `passive-interface default` + `no passive-interface` on the two
-transit ports of each router, `passive-interface FastEthernet1/0` on R1.
-All six adjacencies reached `FULL` after Phase 2.
+OSPF area 0, `passive-interface default` + `no passive-interface` on each
+transit port (`Fa0/0`, `Fa0/1` and, on R1/R2/R3, the new QoS ports).
+`FastEthernet1/0` (R1 management) and `FastEthernet2/0` (R1 victim segment)
+stay passive. The three triangle adjacencies reached `FULL` in Phase 2; after
+the QoS overlay (2026-12-09) there are **10/10 FULL adjacency entries** across
+five links.
+
+### QoS overlay — SW12 and SW23 (2026-12-09)
+
+Per the professor's feedback, two extra point-to-point links carry the QoS
+traffic and are preferred by OSPF. Each link is one L2 domain built from two
+c3725 + `NM-16ESW` switches, with a deliberate two-link inter-switch loop so
+that spanning tree has something to block.
+
+| Link | Subnet | R1 side | peer side |
+|---|---|---|---|
+| R1 `Fa3/0` ↔ R2 `Fa1/0` (via SW12) | `10.0.0.12/30` | `10.0.0.13` | R2 `10.0.0.14` |
+| R2 `Fa2/0` ↔ R3 `Fa1/0` (via SW23) | `10.0.0.16/30` | — | R2 `10.0.0.17`, R3 `10.0.0.18` |
+
+- The old triangle links keep `ip ospf cost 100`; the new links use the default
+  cost 1, so transit traffic prefers the QoS paths. The triangle remains the
+  failover path.
+- Switches: Cisco c3725, `12.4(15)T14 ADVENTERPRISEK9-M`, `NM-16ESW` module.
+  Switchports are `Fa1/0`–`Fa1/15`; `Fa0/0`/`Fa0/1` are routed ports and are
+  not used for L2.
+- Cabling: SW12 `Fa1/0`→R1 `Fa3/0`, `Fa1/1`→R2 `Fa1/0`, `Fa1/2`/`Fa1/3`→SW23;
+  SW23 `Fa1/0`→R2 `Fa2/0`, `Fa1/1`→R3 `Fa1/0`, `Fa1/2`/`Fa1/3`→SW12. CDP
+  confirmed all four router-facing ports and both inter-switch links.
+- **Spanning-tree limitation:** the Dynamips `NM-16ESW` implements 802.1D
+  PVST+ only and has no `spanning-tree mode` command, so RSTP/Rapid-PVST
+  cannot be enabled on this emulated switch. PVST+ root and blocked-port
+  behaviour is used now; on real Catalyst hardware the equivalent command is
+  `spanning-tree mode rapid-pvst`. True RSTP needs Cisco IOU L2 (GNS3 VM) or
+  another L2 platform.
+- QoS policy: multi-class DSCP marking at the R1 edge, LLQ/CBWFQ/WRED on the
+  legacy transit links, and hierarchical shaping (`shape average 80 Mbit/s`)
+  plus the queueing policy on the new QoS links. Details in
+  `docs/evidence/phase8-qos.md`.
 
 Measured from Kali (3 pings, `-i 0.3`):
 
@@ -161,10 +196,28 @@ Victim segment — a second, independent L2 segment behind R1 `Fa2/0`:
                                                     └───────────────────┘
 ```
 
+QoS overlay (preferred, OSPF cost 1; the legacy triangle is cost 100 and is
+kept as failover):
+
+```
+   R1 Fa3/0 ──10.0.0.12/30── SW12 Fa1/0
+                                 │ Fa1/1
+                                 R2 Fa1/0 10.0.0.14/30
+
+   R2 Fa2/0 ──10.0.0.16/30── SW23 Fa1/0
+                                 │ Fa1/1
+                                 R3 Fa1/0 10.0.0.18/30
+
+   SW12 Fa1/2 ═══ Fa1/2 SW23    two parallel inter-switch links;
+   SW12 Fa1/3 ═══ Fa1/3 SW23    PVST+ blocks one to break the loop
+```
+
 GNS3 notes: R1 runs **c7200** (`C7200-ADVENTERPRISEK9-M`, `15.3(3)XB12`) and
-needs two `NM-1FE-TX` modules — slot 1 → `Fa1/0` (`192.168.29.20`), slot 2 →
-`Fa2/0` (`192.168.56.2`). R2/R3 use onboard `f0/0`, `f0/1`. Install Npcap with
-*WinPcap API-compatible mode*.
+needs three `NM-1FE-TX` modules — slot 1 → `Fa1/0` (`192.168.29.20`), slot 2 →
+`Fa2/0` (`192.168.56.2`), slot 3 → `Fa3/0` (`10.0.0.13`). R2 uses onboard
+`f0/0`, `f0/1` plus two modules (`Fa1/0`, `Fa2/0`); R3 uses onboard `f0/0`,
+`f0/1` plus one module (`Fa1/0`). SW12/SW23 are c3725 routers with an
+`NM-16ESW` switch module. Install Npcap with *WinPcap API-compatible mode*.
 
 Cloud node port order matters: the link's port index selects the host adapter.
 Cloud1 port 2 = "VMware Network Adapter VMnet8"; Cloud2 port 0 must be

@@ -12,7 +12,7 @@
        Fires on Sysmon event 1 (process creation) only. -->
   <rule id="100100" level="8">
     <if_sid>61603</if_sid>
-    <field name="win.eventdata.image" type="pcre2">(?i)\\(whoami|systeminfo|nltest|quser|net1?)\.exe$</field>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(whoami|systeminfo|nltest|quser)\.exe$</field>
     <description>Lab T1033/T1087: Windows discovery tool executed ($(win.eventdata.image))</description>
     <mitre>
       <id>T1033</id>
@@ -40,6 +40,57 @@
       <id>T1110</id>
     </mitre>
     <group>authentication_failures,</group>
+  </rule>
+
+  <!-- T1053.005 — scheduled task creation (Security event 4698).
+       Base rule 60228 = "A scheduled task was created". -->
+  <rule id="100103" level="10">
+    <if_sid>60228</if_sid>
+    <description>Lab T1053.005: Windows scheduled task created ($(win.eventdata.taskName))</description>
+    <mitre>
+      <id>T1053.005</id>
+    </mitre>
+    <group>attack_persistence,</group>
+  </rule>
+
+  <!-- T1112 — registry Run-key persistence via the dedicated lab key.
+       Sysmon event 13 (registry value set). -->
+  <rule id="100104" level="8">
+    <if_sid>92300</if_sid>
+    <field name="win.eventdata.targetObject" type="pcre2">(?i)LabTest</field>
+    <description>Lab T1112: registry value modified under the LabTest key ($(win.eventdata.targetObject))</description>
+    <mitre>
+      <id>T1112</id>
+    </mitre>
+    <group>attack_persistence,</group>
+  </rule>
+
+  <!-- T1059.001 / T1027 — encoded PowerShell command line.
+       Sysmon event 1 (process creation), base rule 61603. Also covers the
+       PowerShell/Operational 4104 channel (collected alongside). -->
+  <rule id="100105" level="10">
+    <if_sid>61603</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\powershell(_ise)?\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)\s-(e|en|enc|enco|encod|encode|encodedcommand)\s</field>
+    <description>Lab T1059.001/T1027: encoded PowerShell command executed ($(win.eventdata.commandLine))</description>
+    <mitre>
+      <id>T1059.001</id>
+      <id>T1027</id>
+    </mitre>
+    <group>attack_execution,</group>
+  </rule>
+
+  <!-- T1087.001 — local account discovery via net.exe / net1.exe.
+       Sysmon event 1 (process creation), base rule 61603. -->
+  <rule id="100106" level="6">
+    <if_sid>61603</if_sid>
+    <field name="win.eventdata.image" type="pcre2">(?i)\\(net|net1)\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)\s(user|group|localgroup|accounts)\b</field>
+    <description>Lab T1087.001: local account discovery executed ($(win.eventdata.commandLine))</description>
+    <mitre>
+      <id>T1087.001</id>
+    </mitre>
+    <group>attack_discovery,</group>
   </rule>
 
 </group>

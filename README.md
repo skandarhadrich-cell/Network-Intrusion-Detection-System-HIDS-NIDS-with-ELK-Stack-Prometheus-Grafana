@@ -28,8 +28,11 @@ Victim segment (VirtualBox Host-Only, `192.168.56.0/24`): R1 `Fa2/0` `.2`,
 FLARE-VM Adapter 2 `.21` (static, no gateway, no DNS). Host `.1` and VBox DHCP
 `.100` are never targets.
 
-Router interlinks: `10.0.0.0/30` (R1–R2), `10.0.0.4/30` (R2–R3),
-`10.0.0.8/30` (R1–R3). Loopbacks `1.1.1.1`, `2.2.2.2`, `3.3.3.3`.
+Router interlinks (legacy triangle, OSPF cost 100): `10.0.0.0/30` (R1–R2),
+`10.0.0.4/30` (R2–R3), `10.0.0.8/30` (R1–R3). Dedicated QoS overlay links
+(OSPF cost 1, via SW12/SW23): `10.0.0.12/30` (R1–R2) and `10.0.0.16/30`
+(R2–R3), with PVST+ protecting a two-link inter-switch loop. Loopbacks
+`1.1.1.1`, `2.2.2.2`, `3.3.3.3`.
 
 > Containment is **policy-based, not topological**: attacks target only `.20` and
 > `.21`; routers carry no default route; the victim's lab adapter has no gateway;
@@ -59,13 +62,14 @@ docs/                  # runbook, problems, ip-plan, brief, evidence
 | 1. Foundations | ✅ |
 | 2. Topology & IOS services | ✅ |
 | 3. Wazuh | ✅ stack + Kali agent 001 + Windows agent 003 (Sysmon + FIM) |
-| 4. Suricata | ✅ 8.0.8 + ET Open + 3 lab rules (all fired) |
+| 4. Suricata | ✅ 8.0.8 + ET Open + 10 lab SIDs (900001–900007, 900009–900011) |
 | 5. ELK pipeline | ✅ ES/Kibana 8.19.0 + Filebeat (no Logstash); both indices populated |
 | 6. Prometheus + Grafana | ✅ 13/13 targets up, Grafana dashboard provisioned |
-| 7. Attacks | ✅ lab-only recon + brute-force/FIM/discovery; Suricata + Wazuh + ES alerts verified |
-| 8. QoS | ✅ marking + LLQ on R1/R2/R3, CLI counters + Kali DSCP verified (GNS3 link capture not available — documented limitation) |
+| 7. Attacks | ✅ 21/21 lab scenarios (Phase 7 + Phase 11); Suricata + Wazuh + ES alerts verified |
+| 8. QoS | ✅ multi-class marking, LLQ/CBWFQ/WRED, 80 Mbit/s shaping on two dedicated QoS links via SW12/SW23; 6.36 s failover; PVST+ only (NM-16ESW has no RSTP) |
 | 9. Alerting + demo | ✅ Kibana server-log rules firing, 7-panel dashboard, 10-min lab-only demo script |
 | 10. Documentation | ✅ architecture diagrams, KPI/results table, report-ready notes |
+| 11. Professor feedback | ✅ second QoS links (R1–R2, R2–R3), PVST+ redundancy, 14 extra attacks; switches documented as PVST+ because the emulated NM-16ESW lacks RSTP |
 
 ## Final deliverables
 
@@ -74,6 +78,8 @@ docs/                  # runbook, problems, ip-plan, brief, evidence
   verified facts vs assumptions, limitations and evidence index.
 - `docs/report-notes.md` — report-ready narrative following brief §4 structure.
 - `docs/runbook.md` — all reproducible commands; `docs/problems.md` — P1–P31.
+- `scripts/attacks-phase11.sh` — reproducible 14-scenario attack run with a hard
+  lab-target gate.
 
 ## Visual demo (professor run-through)
 

@@ -39,13 +39,18 @@ here come from `docs/final-report.md`. Write in the past tense, date the work
 ### Functional
 - Router IOS services: OSPF area 0, SSH (ACL 20), SNMPv2c RO (ACL 30), NTP,
   syslog to Kali, DHCP pool `.60–.79`, ACL 120 infrastructure protection.
-- NIDS: Suricata EVE JSON, ET Open + SIDs 900001/2/3.
+- NIDS: Suricata EVE JSON, ET Open + 10 local SIDs (900001–900007,
+  900009–900011; 900008 retired as redundant).
 - HIDS: Wazuh manager + agents 001 (Kali) and 003 (FLARE-VM), Sysmon, FIM,
-  local rules 100100–100102.
+  local rules 100100–100106.
 - Pipeline: Filebeat → `suricata-*` / `wazuh-elk-*`; Kibana data views.
 - Monitoring: 13 Prometheus targets, 7-panel Grafana overview.
-- Attack scenarios: recon, SYN/XMAS scans, failed logons, FIM and discovery.
-- QoS: DSCP EF marking + 10% LLQ on router interfaces; rollback scripts.
+- Attack scenarios: 21 lab-only scenarios (7 in Phase 7 + 14 in Phase 11):
+  recon, SYN/XMAS/NULL/FIN/ACK/UDP/service scans, SMB/SNMP probes, SSH brute
+  force, failed logons, FIM, account discovery, scheduled task, Run-key
+  persistence and encoded PowerShell.
+- QoS: multi-class DSCP marking, LLQ/CBWFQ/WRED, 80 Mbit/s hierarchical
+  shaping on two dedicated QoS links (SW12/SW23, PVST+); rollback scripts.
 - Alerting + demo: 2 Kibana rules; reproducible 10-minute script.
 
 ### Non-functional
@@ -58,7 +63,9 @@ here come from `docs/final-report.md`. Write in the past tense, date the work
 ## 4. Realization — environment and methodology
 
 - Work was phased 1–10 with an explicit stop for confirmation after each phase
-  (brief §6). Phase order and status: `README.md`.
+  (brief §6), then extended with Phase 11 (professor feedback: second QoS
+  links, PVST+ redundancy, 14 extra attacks). Phase order and status:
+  `README.md`.
 - Describe the build sequence briefly: network services → victim segment →
   Wazuh → Suricata → ELK → monitoring → attacks → QoS → alerting → docs.
 - Mention the discovery that VMnet8 is a learning switch (P-less evidence in
@@ -74,12 +81,15 @@ here come from `docs/final-report.md`. Write in the past tense, date the work
 
 - Use the KPI table in `docs/final-report.md` §3 as the main results table.
 - Include a short narrative for each of the three result families:
-  1. **Detection** — 7/7 scenarios; SID counts 5→7, 1→2, 1→2; Wazuh
-     60122/100102/100101/100100 fired; brute-force correlation delay 20.3 s
-     from first failure, 4.9 s from last.
-  2. **Network/QoS** — OSPF 6/6 FULL; 462/465/43 packets marked EF; 0 priority
-     drops; 0% ping loss; RTT/jitter table from Phase 8; DSCP 46 seen on
-     replies from `2.2.2.2`.
+  1. **Detection** — 21/21 lab scenarios; Phase 7 SID counts 5→7, 1→2, 1→2;
+     Phase 11 SIDs 900004–900011 and Wazuh 100103–100106 each fired at least
+     once; brute-force correlation delay 20.3 s from first failure, 4.9 s
+     from last.
+  2. **Network/QoS** — OSPF 10/10 adjacency entries FULL across five links;
+     rev 2 per-class counters (106/200/200/2134/200) and 200/0 policer;
+     0 priority drops; 0% ping loss in normal operation; 6.36 s traffic
+     outage during a both-ends QoS-link cut; DSCP 46 seen on replies from
+     `2.2.2.2` (rev 1 wire check).
   3. **Platform** — 13/13 targets; two heaps at 1024 MiB; ES yellow expected;
      final container memory/CPU snapshot; Kibana alert docs + `LAB ALERT:`
      log lines; Grafana 7 panels.

@@ -798,37 +798,134 @@ stated in the final report.
 Raw evidence: `docs/evidence/phase7-attacks-checks.txt`,
 `docs/evidence/phase7-attacks.md`, `docs/evidence/phase7-lab-scan.pcapng`.
 
-## 13. Phase 8 — QoS (2026-11-26, CLI-verified)
+### 12.5 Phase 11 extension — 14 more scenarios (2026-12-09)
 
-### 13.1 Policy
+`scripts/attacks-phase11.sh` reproduces the additional scenarios, with the same
+hard target gate (R1 `192.168.29.20` / `192.168.56.2` and victim
+`192.168.56.21` only) and cleanup of the Windows artefacts afterwards:
 
-QoS-only changes on all three routers: named ACL `ACL-LAB-ICMP`, class-map
-`CM-LAB-ICMP`, input policy `PM-LAB-MARK-IN` (`set dscp ef`), output policy
-`PM-LAB-QUEUE-OUT` (`priority percent 10` + `fair-queue` for class-default).
-Applied with `scripts/ios/qos-R{1,2,3}.cmd`; pre-change running configs are
-saved outside the repo in `~/lab-backups/*-pre-qos.cfg` (mode 600). Rollback
-scripts: `scripts/ios/qos-rollback-R{1,2,3}.cmd`. The proposed ACL 121 was
-**not** applied.
+```bash
+sudo -v
+./scripts/attacks-phase11.sh
+```
 
-### 13.2 Verified result
+Network: ICMP sweep, XMAS, NULL, FIN, ACK, UDP and service scans against the
+victim, SMB enumeration of the victim, SNMP default-community probe to R1, and
+an SSH authentication burst against R1. Host: local account discovery,
+scheduled-task creation, Run-key persistence and encoded PowerShell on the
+victim. All **14/14 were detected** (SIDs 900001–900011; Wazuh 100103–100106).
 
-OSPF stays 6/6 FULL. R1 `Fa0/0` marked 462 packets EF and its priority class
-sent 466 packets with queue depth 0 and `b/w exceed drops: 0`; R2 marked 465
-packets EF. A Kali-side tshark capture shows ICMP replies from R2 loopback
-carrying DSCP 46 while Kali's requests are still DSCP 0. Traffic tests: 0%
-loss for baseline, transient 30 ms `tc netem` impairment, restored state and a
-300-packet load; under load jitter (mdev) was 2.3 ms with 0 priority drops.
-The netem qdisc was removed immediately; `fq_codel` is restored.
+Notes for the report:
 
-### 13.3 Limitation — GNS3 link capture
+- Scan rules use `flow:stateless` with `threshold:type both`; the ACK rule also
+  requires `dsize:0; window:1024`. Each burst therefore emits one alert, and
+  ambient ACK/data traffic no longer matches.
+- `Local Security Policy → Other Object Access Events` must be enabled on the
+  victim for 4698 (scheduled task) to reach the Wazuh agent.
+- `LabTestTask`, the `Run\LabTest` value and `HKLM\SOFTWARE\LabTest` are removed
+  after the run; verify leftovers before committing.
+- Evidence window: `2026-12-09T15:57:25Z` → `15:58:38Z`; logs are written to
+  `docs/evidence/phase11-attacks-*.log`.
 
-Packet-level proof on the **router-to-router links** (DSCP 46 on R1↔R2,
-optional OSPF convergence timing from a link pause) would have to be captured
-on the Windows GNS3 host, which is not reachable from Kali. By user decision
-the phase is closed on the IOS counter and Kali-side DSCP evidence above; the
-GNS3 capture is a **documented limitation**, not a failed check. Exact capture
-steps remain in `docs/evidence/phase8-qos.md` for a future run. Do not
-substitute Suricata's live capture.
+Raw evidence: `docs/evidence/phase7-attacks.md` (Phase 11 section),
+`scripts/attacks-phase11.sh`.
+
+## 13. Phase 8 — QoS, rev 2 (2026-12-09, CLI-verified)
+
+### 13.1 Dedicated QoS links
+
+Per the professor's feedback, R1↔R2 and R2↔R3 now each have a second link that
+carries the QoS traffic, built through an emulated switch:
+
+| Link | Subnet | R1 side | peer side |
+|---|---|---|---|
+| R1 `Fa3/0` ↔ R2 `Fa1/0` via SW12 | `10.0.0.12/30` | `10.0.0.13` | R2 `10.0.0.14` |
+| R2 `Fa2/0` ↔ R3 `Fa1/0` via SW23 | `10.0.0.16/30` | — | R2 `10.0.0.17`, R3 `10.0.0.18` |
+
+The legacy triangle links keep `ip ospf cost 100`; the new links use the
+default cost 1, so transit prefers them and falls back to the triangle. OSPF is
+**10/10 adjacency entries FULL**. Switch cabling was confirmed with CDP:
+R1 `Fa3/0`→SW12 `Fa1/0`, R2 `Fa1/0`→SW12 `Fa1/1`, R2 `Fa2/0`→SW23 `Fa1/0`,
+R3 `Fa1/0`→SW23 `Fa1/1`, plus two SW12↔SW23 inter-switch links (deliberate L2
+loop).
+
+Configuration (from Kali, via `scripts/ios_cli.py`):
+
+```bash
+# R1
+interface FastEthernet3/0
+ description QOS-LINK-TO-R2
+ ip address 10.0.0.13 255.255.255.252
+ service-policy output PM-LAB-SHAPE-OUT
+!
+# R2 (both new links) and R3 Fa1/0 likewise, with 10.0.0.14 / .17 / .18
+```
+
+```bash
+python3 scripts/ios_cli.py 192.168.29.20 scripts/ios/qos-R1.cmd --name R1 --ssh
+python3 scripts/ios_cli.py 10.0.0.2      scripts/ios/qos-R2.cmd --name R2 --ssh
+python3 scripts/ios_cli.py 10.0.0.6      scripts/ios/qos-R3.cmd --name R3 --ssh
+```
+
+### 13.2 Policy (multi-class)
+
+Six ACLs classify voice (ICMP), video (80/443), signaling (DNS), critical
+(SSH/RDP), bulk (FTP/5001). `PM-LAB-MARK-IN` marks EF/AF41/CS3/AF21 at the R1
+edge and polices bulk at 5 Mbit/s (conform → AF11, exceed → drop).
+`PM-LAB-QUEUE-OUT` provides LLQ for voice, CBWFQ for video/signaling/critical/
+bulk (critical and bulk with WRED) and `fair-queue` for class-default.
+`PM-LAB-SHAPE-OUT` wraps `PM-LAB-QUEUE-OUT` under `shape average 80000000` on
+the new links. Pre-change configs: `~/lab-backups/R{1,2,3}-pre-qos-v2.cfg`
+(mode 600, outside the repo). Rollback: `scripts/ios/qos-rollback-R{1,2,3}.cmd`.
+The proposed ACL 121 was **not** applied.
+
+### 13.3 Verified result
+
+- OSPF **10/10 FULL** before and after the policy and after the failover test.
+- R1 `Fa3/0`: `shape (average) cir 80000000, bc 320000, be 320000`, child
+  policy attached.
+- Per-class packets on R1 `Fa3/0` after one burst per class: voice **106**,
+  video **200**, signaling **200**, critical **2134** (includes the SSH
+  session), bulk **200**; bulk policer **200 conformed / 0 exceeded**;
+  priority-class drops **0**.
+- Cable-cut simulation (both ends of R1–R2 QoS link shut in parallel for ~10 s):
+  **120/150 pings received (20% loss)**, single **6.36 s** gap, then traffic
+  resumed over the legacy triangle; 0% loss after recovery.
+- One-sided shutdown produced 43.75% loss — expected OSPF asymmetry (the far
+  end keeps the adjacency until the 40 s dead timer), so the documented test
+  shuts both ends.
+
+### 13.4 Switch limitation — PVST+ only
+
+The Dynamips `NM-16ESW` module implements **802.1D PVST+ only** and has no
+`spanning-tree mode` command, so RSTP/Rapid-PVST cannot be enabled. PVST+
+root/blocked-port behaviour protects the two-link loop. On real Catalyst
+hardware the equivalent is `spanning-tree mode rapid-pvst`; true RSTP needs
+Cisco IOU L2 (GNS3 VM) or another L2 platform.
+
+SW12/SW23 have no management IP and the GNS3 consoles are not reachable from
+Kali. To capture the spanning-tree evidence, open the switch console in GNS3 on
+the Windows host and run:
+
+```
+enable
+show interfaces status
+show spanning-tree vlan 1
+show spanning-tree root
+show cdp neighbors
+```
+
+Expected: four router-facing ports `connected` in VLAN 1, one root bridge, and
+one of the two inter-switch links in `BLK`/`Altn` state. Paste the output into
+`docs/evidence/phase8-qos.md`.
+
+### 13.5 Limitation — GNS3 link capture
+
+Packet-level proof on the router-to-router links would have to be captured on
+the Windows GNS3 host, which is not reachable from Kali. The phase is closed on
+the IOS counters, ping failover and Kali-side DSCP evidence; the GNS3 capture
+remains a **documented limitation**, not a failed check. Do not substitute
+Suricata's live capture.
 
 Raw evidence: `docs/evidence/phase8-qos-checks.txt`,
 `docs/evidence/phase8-qos.md`.

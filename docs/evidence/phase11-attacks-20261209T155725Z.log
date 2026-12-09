@@ -1,0 +1,85 @@
+# Phase 11 attack run — 2026-12-09
+
+Evidence window: `2026-12-09T15:57:25Z` → `2026-12-09T15:58:38Z`.
+Targets: R1 `192.168.29.20` and FLARE-VM `192.168.56.21` only.
+No `.1`/`.2`/`.254`/`.56.1`/`.56.100`, real LAN or internet address was used.
+
+This file summarises the console run and the counts queried from Elasticsearch
+after a 25 s ingestion wait. The reproducible form is
+`scripts/attacks-phase11.sh`.
+
+## Network scenarios (Suricata, index `suricata-2026.12.09`)
+
+Commands run from Kali (abridged):
+
+```
+ping -c 12 -i 0.2 192.168.56.21
+sudo nmap -sX -F -n --max-retries 1 192.168.56.21
+sudo nmap -sN -F -n --max-retries 1 192.168.56.21
+sudo nmap -sF -F -n --max-retries 1 192.168.56.21
+sudo nmap -sA -F -n --max-retries 1 192.168.56.21
+sudo nmap -sU -p 7,9,13,19,49,53,67,68,69,111,123,135,137,138,139,161,162,445,500,514,520,631,1900,4500,5353 -n --max-retries 1 --host-timeout 60s 192.168.56.21
+sudo nmap -sV -F -n --version-light --max-retries 1 --host-timeout 90s 192.168.56.21
+smbclient -L //192.168.56.21 -N
+snmpwalk -v2c -c public -t 2 -r 1 192.168.29.20 1.3.6.1.2.1.1
+sudo nmap -p22 -n --script ssh-brute --script-args userdb=...,passdb=...,ssh-brute.timeout=6s 192.168.29.20
+```
+
+Alerts in the window:
+
+| SID | Alerts | Signature |
+|---|---|---|
+| 900001 | 1 | LAB NIDS TCP SYN sweep (20/10s) |
+| 900002 | 1 | LAB NIDS TCP XMAS scan flags |
+| 900003 | 1 | LAB NIDS ICMP echo sweep (10/10s) |
+| 900004 | 1 | LAB NIDS UDP port scan (25/10s) |
+| 900005 | 1 | LAB NIDS TCP NULL scan (no flags) |
+| 900006 | 1 | LAB NIDS TCP FIN scan |
+| 900007 | 1 | LAB NIDS TCP ACK scan |
+| 900009 | 2 | LAB NIDS SMB enumeration attempt |
+| 900010 | 1 | LAB NIDS SNMP default community probe |
+| 900011 | 2 | LAB NIDS SSH connection burst (brute force) |
+
+Total: **12 alert documents** for 10 network scenarios; one alert per scan
+burst, extra SMB/SSH alerts are separate sessions/child processes.
+
+First alert `15:57:29`; last alert `15:58:38` (SSH burst).
+
+## Host scenarios (Wazuh, index `wazuh-elk-*`, agent 003)
+
+Commands run over WinRM as the lab admin (password read from `.env`, never
+printed):
+
+```
+net user && net localgroup administrators
+schtasks /create /tn LabTestTask2 /tr "cmd.exe /c echo labtest" /sc once /st 23:58 /f
+reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Run" /v LabTest /t REG_SZ /d "C:\Users\Public\labtest\labtest.exe" /f
+powershell -NoProfile -EncodedCommand <base64 of a harmless Write-Output>
+```
+
+| Rule | Alerts | Description (abridged) |
+|---|---|---|
+| 100103 | 1 | Lab T1053.005: Windows scheduled task created (\LabTestTask2) |
+| 100104 | 1 | Lab T1112: registry value modified under the LabTest key |
+| 100105 | 1 | Lab T1059.001/T1027: encoded PowerShell command executed |
+| 100106 | 2 | Lab T1087.001: local account discovery (`net.exe`, `net1.exe`) |
+
+Alert timestamps: `15:58:22` (100106 ×2), `15:58:28` (100103),
+`15:58:34` (100104), `15:58:40` (100105) — all after the attack batch, before
+the 25 s wait expired.
+
+## Cleanup
+
+Cleanup commands were issued over WinRM after the run
+(`schtasks /delete`, `reg delete` for `Run\LabTest` and
+`HKLM\SOFTWARE\LabTest`). The follow-up check reported that the Run value and
+the `HKLM\SOFTWARE\LabTest` key were already absent. The victim was powered off
+shortly afterwards, so a final independent verification could not be taken;
+`scripts/attacks-phase11.sh` performs the same cleanup at the end of every run.
+No account was locked out (`labghost`/`labadmin` tests kept failures below the
+threshold of 10).
+
+## Result
+
+**14/14 Phase 11 scenarios detected** (10 network, 4 host). Combined with the
+7 Phase 7 scenarios, the lab total is **21/21**.

@@ -77,9 +77,79 @@ routes, adapters, firewall profiles or router configuration were changed in
 this phase. Kali `eth0` stayed `192.168.29.129/24` with default gateway
 `192.168.29.2`.
 
+## Phase 11 extension — additional attack scenarios (2026-12-09)
+
+Per the professor's feedback, ten more network scenarios and four more
+host-side scenarios were executed. All were confined to R1 `192.168.29.20`
+and the victim `192.168.56.21`. **All 14/14 produced at least one lab alert,
+which brings the lab total to 21/21 detected scenarios (7 in Phase 7).**
+
+The clean evidence window is `2026-12-09T15:57:25Z` → `15:58:38Z` (one run of
+`scripts/attacks-phase11.sh`). Counts below are alerts in that window; some
+rules intentionally emit two alerts for one run (e.g. `net.exe` plus the
+`net1.exe` child, or two SMB sessions).
+
+### Network scenarios (Suricata)
+
+| Scenario | Tool / target | Rule | Alerts in window |
+|---|---|---|---|
+| ICMP sweep | `ping -c 12 -i 0.2` → `.21` | 900003 | 1 |
+| XMAS scan | `nmap -sX -F` → `.21` | 900002 | 1 |
+| NULL scan | `nmap -sN -F` → `.21` | 900005 | 1 |
+| FIN scan | `nmap -sF -F` → `.21` | 900006 | 1 |
+| ACK scan | `nmap -sA -F` → `.21` | 900007 | 1 |
+| UDP scan | `nmap -sU` (25 ports) → `.21` | 900004 | 1 |
+| Service/version scan | `nmap -sV -F` → `.21` | 900001 (SYN sweep) | 1 |
+| SMB enumeration | `smbclient -L //.21 -N` | 900009 | 2 |
+| SNMP wrong community | `snmpwalk -v2c -c public` → R1 `.20` | 900010 | 1 |
+| SSH auth burst | `nmap ssh-brute` (13 guesses) → R1 `.20` | 900011 | 2 |
+
+### Host scenarios (Wazuh, FLARE-VM agent 003)
+
+| Scenario | Lab command | Rule | Alerts in window |
+|---|---|---|---|
+| Local account discovery | `net user` / `net localgroup administrators` | 100106 (Sysmon 61603 + command line) | 2 (`net.exe`, `net1.exe`) |
+| Scheduled-task creation | `schtasks /create /tn LabTestTask …` | 100103 (Security 4698 → base 60228) | 1 |
+| Registry Run-key persistence | `reg add HKLM\…\CurrentVersion\Run /v LabTest …` | 100104 (Sysmon 13; base 92300) | 1 |
+| Encoded PowerShell | `powershell -NoProfile -EncodedCommand <base64>` | 100105 (Sysmon 61603 + `-enc`) | 1 |
+
+`Local Security Policy → Other Object Access Events` was enabled on the victim
+so that event 4698 is written to the Security channel. The registry test used
+the standard `Run` key because Sysmon's active configuration does not include
+an arbitrary `HKLM\SOFTWARE\LabTest` path; the value pointed to a non-existent
+file. The `Run\LabTest` value, the `LabTestTask` task and the temporary
+`HKLM\SOFTWARE\LabTest` key were deleted after the run.
+
+### Detection tuning note
+
+The first ACK-scan rule (`flags:A`) produced 38 alerts on ordinary ACK/data
+traffic, and a later `flow:stateless` draft still matched data-bearing ACKs
+from internet hosts. The final rule is:
+
+```
+flags:A; flow:stateless; dsize:0; window:1024;
+threshold:type both, track by_src, count 10, seconds 10;
+```
+
+Nmap ACK-scan probes are empty (`dsize:0`), advertise window 1024, and create
+no tracked flow. The final scan rules were validated offline with `suricata -r`
+against the captured pcaps before being deployed; each now emits exactly one
+alert per burst. The same `both` threshold style is used for the SYN, ICMP, UDP,
+NULL, FIN and SSH rules.
+
+### Reproduction
+
+```bash
+sudo -v
+./scripts/attacks-phase11.sh        # writes docs/evidence/phase11-attacks-*.log
+```
+
 ## Related files
 
-- `docs/evidence/phase7-attacks-checks.txt` (raw command output)
+- `docs/evidence/phase7-attacks-checks.txt` (raw command output, Phase 7)
 - `docs/evidence/phase7-lab-scan.pcapng` (scoped packet capture)
-- `wazuh/config/wazuh_cluster/local_rules.xml` (rules 100100–100102)
+- `docs/evidence/phase11-attacks-*.log` (Phase 11 console + ES counts)
+- `scripts/attacks-phase11.sh` (reproducible, hard target gate)
+- `suricata/rules/local.rules` (SIDs 900001–900011)
+- `wazuh/config/wazuh_cluster/local_rules.xml` (rules 100100–100106)
 - `docs/runbook.md` §12
