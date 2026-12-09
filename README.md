@@ -85,43 +85,6 @@ Every attack script enforces this allow-list in a hard `case` gate before runnin
   <img src="assets/gns3-architecture.png" alt="GNS3 topology: R1, R2, R3, SW12, SW23 and two Cloud nodes" width="720">
 </p>
 
-<p align="center"><i>Actual GNS3 project: three routers, two c3725 + NM-16ESW switches, and the two Cloud links to VMware NAT and VirtualBox Host-Only.</i></p>
-
-```mermaid
-flowchart TB
-  subgraph HOST["Windows host"]
-    FLARE["FLARE-VM (victim)<br/>Adapter 1: VirtualBox NAT 10.0.2.15/24, gw 10.0.2.2<br/>Adapter 2: 192.168.56.21/24, no gw/DNS"]
-    GNS3["GNS3 2.2.61 + Dynamips 0.2.17<br/>Cisco IOS routers"]
-  end
-
-  subgraph LAB["GNS3 OSPF area 0 — no default route, no NAT"]
-    R1["R1<br/>Fa1/0 192.168.29.20<br/>Fa2/0 192.168.56.2<br/>Fa3/0 10.0.0.13<br/>Lo0 1.1.1.1"]
-    R2["R2<br/>Fa0/0 10.0.0.2<br/>Fa0/1 10.0.0.5<br/>Fa1/0 10.0.0.14<br/>Fa2/0 10.0.0.17<br/>Lo0 2.2.2.2"]
-    R3["R3<br/>Fa0/0 10.0.0.6<br/>Fa0/1 10.0.0.9<br/>Fa1/0 10.0.0.18<br/>Lo0 3.3.3.3"]
-    SW12["SW12<br/>c3725 + NM-16ESW<br/>PVST+ (802.1D)"]
-    SW23["SW23<br/>c3725 + NM-16ESW<br/>PVST+ (802.1D)"]
-  end
-
-  KALI["Kali<br/>eth0 192.168.29.129/24<br/>default gw 192.168.29.2<br/>lab routes via R1 192.168.29.20"]
-
-  HOSTNW["VMware NAT net 192.168.29.0/24<br/>host adapter .1 / DHCP .254 — never targets"]
-  VMNET["VirtualBox Host-Only 192.168.56.0/24<br/>host .1 / DHCP .100 — never targets"]
-
-  FLARE --- VMNET
-  VMNET ---|"Fa2/0 .2"| R1
-  KALI --- HOSTNW
-  HOSTNW ---|"Fa1/0 .20"| R1
-  R1 ---|"legacy 10.0.0.0/30 Fa0/0 cost 100"| R2
-  R2 ---|"legacy 10.0.0.4/30 Fa0/1 cost 100"| R3
-  R3 ---|"legacy 10.0.0.8/30 Fa0/1 cost 100"| R1
-  R1 ---|"QoS 10.0.0.12/30 Fa3/0 cost 1"| SW12
-  SW12 ---|"Fa1/1"| R2
-  R2 ---|"QoS 10.0.0.16/30 Fa2/0 cost 1"| SW23
-  SW23 ---|"Fa1/1"| R3
-  SW12 ===|"2 inter-switch links (STP loop)"| SW23
-  GNS3 -. hosts .-> LAB
-```
-
 ### Addressing
 
 **VMnet8 NAT — `192.168.29.0/24`**
