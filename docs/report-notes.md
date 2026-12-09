@@ -14,9 +14,9 @@ here come from `docs/final-report.md`. Write in the past tense, date the work
 - Approach: build a policy-contained lab around three Dynamips Cisco routers,
   deploy Suricata (NIDS), Wazuh (HIDS), an ELK log pipeline and
   Prometheus/Grafana, then run lab-only attack simulations and measure results.
-- Result in one sentence: 7/7 lab scenarios detected across NIDS and HIDS,
-  alerts indexed in Elasticsearch and confirmed by local Kibana alerting, with
-  all platform health checks green.
+- Result in one sentence: 21/21 lab scenarios detected across NIDS and HIDS
+  (7 Phase 7 + 14 Phase 11), alerts indexed in Elasticsearch and confirmed by
+  local Kibana alerting, with all platform health checks green.
 - Link the reader to `docs/architecture.md` for the two diagrams.
 
 ## 2. Project presentation
