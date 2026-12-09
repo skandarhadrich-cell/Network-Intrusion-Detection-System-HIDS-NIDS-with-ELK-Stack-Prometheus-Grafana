@@ -82,7 +82,7 @@ Every attack script enforces this allow-list in a hard `case` gate before runnin
 ## 🏗️ Architecture
 
 <p align="center">
-  <img src="assets/gns3-architecture.png" alt="GNS3 topology: R1, R2, R3, SW12, SW23 and two Cloud nodes" width="720">
+  <img src="assets/architecture.png" alt="Full lab architecture: Kali attacker, GNS3 R1/R2/R3 OSPF network, Wazuh HIDS, Suricata NIDS, Filebeat/Elasticsearch/Kibana pipeline, Prometheus/Grafana monitoring and Windows FLARE-VM victim" width="100%">
 </p>
 
 ### Addressing
@@ -477,7 +477,7 @@ refuse to run against anything outside the documented lab addresses.
 ```
 .
 ├── README.md                     # this page
-├── assets/                       # GNS3 topology screenshot
+├── assets/                       # full lab architecture diagram
 ├── evidence/                     # raw proof: logs, checks, pcaps, sanitised configs
 ├── docker-compose.yml            # Wazuh manager + indexer + dashboard
 ├── docker-compose.elk.yml        # Elasticsearch + Kibana + Filebeat
