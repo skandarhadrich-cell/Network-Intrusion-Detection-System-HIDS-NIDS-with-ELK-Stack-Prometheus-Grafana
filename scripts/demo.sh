@@ -5,7 +5,7 @@
 #
 # Never targets a real LAN/internet address. The Windows password is read from
 # the git-ignored .env and is never printed. Output is teed to a timestamped
-# log under docs/evidence/ for the report.
+# log under evidence/ for the report.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -23,7 +23,7 @@ case "$r1" in 192.168.29.20|192.168.56.2) ;; *) echo "!! refusal: R1 $r1 is not 
 
 kb="http://127.0.0.1:${KIBANA_PORT:-5602}"
 es="http://127.0.0.1:${ELASTICSEARCH_PORT:-9201}"
-log="docs/evidence/demo-$(date -u +%Y%m%dT%H%M%SZ).log"
+log="evidence/demo-$(date -u +%Y%m%dT%H%M%SZ).log"
 exec > >(tee "$log") 2>&1
 
 step() { printf '\n=== T+%s | %s ===\n' "$1" "$2"; }

@@ -23,7 +23,7 @@ sudo -n true 2>/dev/null || { echo "!! run: sudo -v (raw scans need sudo -n)" >&
 command -v nmap >/dev/null || { echo "!! nmap missing" >&2; exit 1; }
 
 es="http://127.0.0.1:${ELASTICSEARCH_PORT:-9201}"
-log="docs/evidence/phase11-attacks-$(date -u +%Y%m%dT%H%M%SZ).log"
+log="evidence/phase11-attacks-$(date -u +%Y%m%dT%H%M%SZ).log"
 exec > >(tee "$log") 2>&1
 
 T=$(date -u +%Y-%m-%dT%H:%M:%SZ)

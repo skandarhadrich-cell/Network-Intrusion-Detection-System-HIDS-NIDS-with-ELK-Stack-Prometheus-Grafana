@@ -27,13 +27,13 @@ data/
 */data/
 **/data/
 *.log
-!docs/evidence/**/*.log
+!evidence/**/*.log
 
 # Packet captures: keep curated evidence, ignore the rest
 *.pcap
 *.pcapng
 *.pcap.gz
-!docs/evidence/*.pcapng
+!evidence/*.pcapng
 
 # Python / editors / OS noise
 __pycache__/

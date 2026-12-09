@@ -22,7 +22,7 @@ ip -br addr show "$IFACE" || bad "$IFACE missing"
 if ip -br addr show "$IFACE" | grep -q "192.168.29.129"; then
   ok "Kali address 192.168.29.129/24 (expected DHCP lease)"
 else
-  warn "Kali address changed — update docs/ip-plan.md and every hardcoded URL"
+  warn "Kali address changed — update README and every hardcoded URL"
 fi
 
 echo "== Default route (must stay on the NAT gateway) =="
@@ -179,4 +179,4 @@ df -h / | awk 'NR==2{printf "  disk: %s used of %s (%s)\n",$3,$2,$5}'
 free -h | awk '/^Mem:/{printf "  ram : %s used of %s, %s available\n",$3,$2,$7}'
 
 echo "== Evidence =="
-ls -1 "$(dirname "$0")/../docs/evidence" 2>/dev/null | sed 's/^/  /' || warn "docs/evidence missing"
+ls -1 "$(dirname "$0")/../evidence" 2>/dev/null | sed 's/^/  /' || warn "evidence missing"
